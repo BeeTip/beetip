@@ -7,6 +7,9 @@ import { connectedOrderState } from "./connected-order-state";
 
 vi.mock("./connected-amendments", () => ({ ConnectedAmendments: () => null }));
 vi.mock("./connected-purchase", () => ({ ConnectedPurchase: () => null }));
+const push = vi.fn();
+const router = { push };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 let root: Root;
 let host: HTMLDivElement;
@@ -14,6 +17,7 @@ const order = { id: "order", state: "awaiting_payment", reservationUntil: "2000-
 const response = (state: string) => ({ ok: true, json: async () => ({ memberId: "member", order: { ...order, state } }) });
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  push.mockClear();
   vi.useFakeTimers(); host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); });
@@ -29,7 +33,7 @@ it("uses server state even with an old deadline and refreshes expiry without a b
   vi.stubGlobal("fetch", fetch);
   await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" />));
   expect(host.textContent).toContain("Menunggu pembayaran");
-  await act(async () => vi.advanceTimersByTimeAsync(30000));
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
   expect(host.textContent).toContain("Reservasi kedaluwarsa");
   expect(host.textContent).toContain("tidak lagi memakai kapasitas");
   expect(orderReads).toBe(2);
@@ -111,6 +115,9 @@ it("opens cancellation from a connected demo order without showing a financial h
   });
   vi.stubGlobal("fetch", fetch);
   await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" />));
+  expect(host.querySelector('a[href="/orders/order?bagian=batal"]')).not.toBeNull();
+  expect(host.querySelector("form")).toBeNull();
+  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" section="batal" />));
   const button = [...host.querySelectorAll("button")].find(element => element.textContent === "Ajukan pembatalan");
   expect(button).toBeDefined();
   const form = button!.closest("form")!;
@@ -121,7 +128,7 @@ it("opens cancellation from a connected demo order without showing a financial h
   expect([...host.querySelectorAll("button")].some(element => element.textContent === "Ajukan pembatalan")).toBe(false);
 });
 
-it("shows private ratings and a dispute form without amount fields after demo handover", async () => {
+it("opens private ratings and disputes on their own screens after demo handover", async () => {
   const empty = { purchase: 0, fee: 0, refund: 0 };
   const fetch = vi.fn(async (url: string) => {
     if (url.includes("/order-ratings")) return { ok: true, json: async () => ({ memberId: "member", rating: { score: 5, feedback: "Rapi" } }) };
@@ -133,15 +140,34 @@ it("shows private ratings and a dispute form without amount fields after demo ha
   });
   vi.stubGlobal("fetch", fetch);
   await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" />));
+  expect(host.querySelector('a[href="/orders/order?bagian=nilai"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/orders/order?bagian=batal"]')).not.toBeNull();
+  expect(fetch.mock.calls.some(([url]) => url.includes("/order-ratings") || url.includes("/order-cases"))).toBe(false);
+  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" section="nilai" />));
   await act(async () => vi.advanceTimersByTimeAsync(0));
   expect(host.textContent).toContain("Penilaian terkirim: 5 dari 5.");
+  expect(host.textContent).not.toContain("Ajukan sengketa");
+  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" section="batal" />));
   expect(host.textContent).toContain("Ajukan sengketa");
   expect(host.querySelector('input[type="file"]')).not.toBeNull();
   expect(host.querySelector('input[name="amount"]')).toBeNull();
   expect(fetch.mock.calls.some(([url]) => url.includes("/funding"))).toBe(false);
 });
 
-it("keeps legacy case evidence readable and offers support without financial actions", async () => {
+it.each(["customer", "provider"])("auto-routes the customer alone after handover (%s)", async role => {
+  let reads = 0;
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ memberId: "member", order: {
+    ...order, role, state: reads++ === 0 ? "delivering" : "delivery_confirmed",
+  } }) })));
+  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" />));
+  expect(host.querySelector('a[href="/orders/order?bagian=nilai"]')).toBeNull();
+  await act(async () => vi.advanceTimersByTimeAsync(6000));
+  expect(host.querySelector('a[href="/orders/order?bagian=nilai"]')).not.toBeNull();
+  if (role === "customer") expect(push).toHaveBeenCalledWith("/orders/order?bagian=nilai");
+  else expect(push).not.toHaveBeenCalled();
+});
+
+it("keeps legacy case evidence readable without new case or financial actions", async () => {
   const allocation = { purchase: 0, fee: 5000, refund: 20000 };
   const fetch = vi.fn(async (url: string) => {
     if (!url.includes("/order-cases")) return response("funding_verified");
@@ -155,9 +181,9 @@ it("keeps legacy case evidence readable and offers support without financial act
     } }) };
   });
   vi.stubGlobal("fetch", fetch);
-  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" />));
+  await act(async () => root.render(<ConnectedOrderDetail id="order" memberId="member" section="batal" />));
   expect(host.querySelector('a[href="/api/identity/order-cases/evidence?order=order&key=proof"]')).not.toBeNull();
-  expect(host.querySelector('a[href="/support?orderId=order"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/support?orderId=order"]')).toBeNull();
   expect(host.textContent).toContain("Usulan lama");
   expect(host.querySelector('section[aria-label="Pembatalan dan sengketa"] form')).toBeNull();
 });

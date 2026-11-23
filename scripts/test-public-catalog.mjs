@@ -19,7 +19,16 @@ try {
       await expect(page.locator(".listing-card")).toHaveCount(4);
       await expect(page.getByText("Jelajahi contoh titipan", { exact: true })).toBeVisible();
     } else {
-      await expect(page.getByRole("button", { name: "Terapkan filter" })).toBeVisible();
+      const filters = page.getByRole("button", { name: "Filter", exact: true });
+      await expect(filters).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByRole("searchbox", { name: "Cari listing" })).toBeVisible();
+      await expect(page.getByLabel("Tanggal pengantaran (WIB)")).toBeHidden();
+      await filters.click();
+      await expect(page.getByLabel("Tanggal pengantaran (WIB)")).toBeVisible();
+      await filters.click();
+      const fab = page.locator(".market-create-fab");
+      if (width <= 850) await expect(fab).toBeVisible();
+      else await expect(fab).toBeHidden();
       const response = await context.request.get(`${origin}/api/listings`);
       assert.equal(response.status(), 200);
       const data = await response.json();
@@ -41,10 +50,10 @@ try {
   await expect(page.getByRole("heading", { name: "Buat akun BeeTip" })).toBeVisible();
   } else {
     await page.getByLabel("Cari listing").fill("empty-search-" + crypto.randomUUID());
-    await page.getByRole("button", { name: "Terapkan filter" }).click();
-    await expect(page.getByRole("heading", { name: "Belum ada listing" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Listing belum ditemukan" })).toBeVisible();
   }
   await page.goto(`${origin}/listings/new`);
+  if (!samples) await expect(page.locator(".market-create-fab")).toHaveCount(0);
   await page.waitForURL("**/login?form=signup&next=%2Flistings%2Fnew");
   await expect(page.locator('input[name="next"]')).toHaveValue("/listings/new");
   assert.equal((await context.request.get(`${origin}/api/identity/support`)).status(), 401);

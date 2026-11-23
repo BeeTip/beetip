@@ -20,12 +20,14 @@ const retiredRoutes = [
   "/api/identity/email-operations",
   "/api/jobs/transactional-email",
   "/api/webhooks/brevo",
+  "/account/offers",
+  "/api/identity/offers",
 ];
 
 const retired = Object.values(routes).filter(route =>
   retiredRoutes.some(prefix => route === prefix || route.startsWith(`${prefix}/`)),
 );
-assert.deepEqual([...new Set(retired)].sort(), [], "Connected build emitted retired payment or application email routes");
+assert.deepEqual([...new Set(retired)].sort(), [], "Connected build emitted retired offer, payment or application email routes");
 assert.ok(Object.hasOwn(manifest, "/api/identity/orders/demo-payment/route"), "Connected build is missing the simulated checkout handler");
 
 for (const directory of ["static", "server"]) {

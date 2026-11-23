@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Bell, ChevronRight, Compass, Handshake, LayoutList, LifeBuoy, Package, Plus, ShieldCheck, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronRight, Compass, LayoutList, LifeBuoy, Package, ShieldCheck, type LucideIcon } from "lucide-react";
 import { SignOut } from "../../components/auth-form";
 import { AccountUnavailable } from "../../components/account-unavailable";
 import { currentMember, identityClient } from "../../server/identity/client";
 import { identityConfigured, mode } from "../../server/identity/config";
 
 const activity = [
-  { href: "/account/listings", label: "Listing saya", icon: LayoutList, tone: "honey" },
-  { href: "/account/offers", label: "Penawaran saya", icon: Handshake, tone: "sage" },
-  { href: "/account/orders", label: "Pesanan saya", icon: Package, tone: "peach" },
-  { href: "/account/notifications", label: "Notifikasi", icon: Bell, tone: "honey" },
+  { href: "/account/listings", label: "Listing Saya", icon: LayoutList, tone: "honey" },
+  { href: "/account/orders", label: "Pesanan", icon: Package, tone: "peach" },
 ];
 
 function DashboardLink({ href, label, icon: Icon, tone = "sage" }: { href: string; label: string; icon: LucideIcon; tone?: string }) {
@@ -33,7 +31,6 @@ export default async function Page() {
       <h1>Halo, {member.name}</h1>
       {member.status === "suspended" && <p>Akses akun dibatasi. Hubungi pengelola BeeTip.</p>}
       <div className="dashboard-actions">
-        {member.status !== "suspended" && <Link className="button button-primary" href="/listings/new"><Plus size={19} aria-hidden="true" />Buat listing</Link>}
         <Link className="button button-secondary" href="/"><Compass size={19} aria-hidden="true" />Jelajahi listing<ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
     </header>

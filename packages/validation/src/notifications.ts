@@ -40,7 +40,9 @@ export const notificationRegistrySeed = {
 
 const currentRegistry = {
   ...notificationRegistrySeed,
-  amendment_action: { ...notificationRegistrySeed.amendment_action, implemented: true },
+  order_accepted: { ...notificationRegistrySeed.order_accepted, title: "Pesanan baru dibuat" },
+  order_message: { ...notificationRegistrySeed.order_message, title: "Pesan chat baru" },
+  amendment_action: { ...notificationRegistrySeed.amendment_action, title: "Ada pembaruan barang titipan", implemented: true },
   funding_review: { ...notificationRegistrySeed.funding_review, implemented: true },
   order_cancelled: { ...notificationRegistrySeed.order_cancelled, implemented: true },
   dispute_opened: { ...notificationRegistrySeed.dispute_opened, implemented: true },

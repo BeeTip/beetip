@@ -91,7 +91,7 @@ try {
   try {
     await sql.query("set local role authenticated");
     await sql.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: provider.id, session_id: providerSession, aal: "aal1" })]);
-    order = await value(sql, "select public.accept_order($1,$2,1)", [uuid(), listing]);
+    order = await value(sql, "select public.place_order($1,$2,1)", [uuid(), listing]);
     await sql.query("commit");
   } catch (error) { await sql.query("rollback"); throw error; }
   const orderPath = `/orders/${order}`;
@@ -130,7 +130,7 @@ try {
   }), 400);
   assert.equal((await view(customer)).data.case, null);
   const region = customer.page.getByRole("region", { name: "Pembatalan dan sengketa" });
-  await customer.page.goto(`${origin}/orders/${order}`);
+  await customer.page.goto(`${origin}/orders/${order}?bagian=batal`);
   await region.getByText("Ajukan sengketa pesanan", { exact: true }).click();
   await expect(region.getByLabel("Nominal sengketa (Rp)")).toHaveCount(0);
   await region.getByLabel("Alasan sengketa").fill("Sebagian nasi rusak");
@@ -166,7 +166,7 @@ try {
   assert.deepEqual((await view(customer)).data.allocation, noFunds);
   assert.equal(await value(sql, "select count(*)::int from private.funding_submissions where order_id=$1", [order]), 0);
   await provider.page.goto(`${origin}/account/notifications`);
-  await expect(provider.page.getByText("Sengketa diselesaikan (Baru)", { exact: true })).toBeVisible();
+  await expect(provider.page.getByRole("button", { name: /Perlu perhatian Sengketa diselesaikan .*Belum dibaca/ })).toBeVisible();
 
   await sql.query("update public.staff_roles set revoked_at=now() where member_id=$1", [reviewer.id]);
   await view(reviewer, 403);

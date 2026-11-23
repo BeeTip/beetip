@@ -776,6 +776,14 @@ export type Database = {
         Args: { p_before?: string; p_before_id?: string; p_listing_id?: string }
         Returns: Json
       }
+      browse_order_activity: {
+        Args: { p_role: string; p_before?: string; p_before_id?: string }
+        Returns: Json
+      }
+      browse_order_chats: {
+        Args: { p_before?: string; p_before_id?: string; p_order?: string }
+        Returns: Json
+      }
       browse_orders: {
         Args: { p_before?: string; p_before_id?: string }
         Returns: Json
@@ -868,9 +876,15 @@ export type Database = {
       read_amendments: { Args: { p_order: string }; Returns: Json }
       read_notification: { Args: { p_id: string }; Returns: undefined }
       read_order: { Args: { p_id: string }; Returns: Json }
+      owned_listing_order_counts: { Args: { p_ids: string[] }; Returns: Json }
+      place_order: { Args: { p_operation_id: string; p_listing_id: string; p_listing_version: number }; Returns: string }
       read_order_cases: { Args: { p_order: string }; Returns: Json }
       read_order_rating: { Args: { p_order_id: string }; Returns: Json }
       read_purchase: { Args: { p_order: string }; Returns: Json }
+      record_demo_purchase: {
+        Args: { p_item: number; p_operation_id: string; p_order: string; p_quantity: number; p_total: number; p_version: number }
+        Returns: string
+      }
       record_purchase: {
         Args: {
           p_action: string

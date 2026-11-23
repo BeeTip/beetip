@@ -15,8 +15,10 @@ export async function GET(request: Request) {
     const { data, error } = await query;
     if (error) throw new Error("UNAVAILABLE");
     const listings = data.slice(0, 20).map(ownListing);
+    const counts = id || !listings.length ? null : await client.rpc("owned_listing_order_counts", { p_ids: listings.map(listing => listing.id) });
+    if (counts?.error) throw new Error("UNAVAILABLE");
     const last = listings.at(-1);
-    return reply({ ok: true, memberId: user.id, listings, next: data.length > 20 && last ? { before: last.created_at, beforeId: last.id } : null });
+    return reply({ ok: true, memberId: user.id, listings, orderCounts: counts?.data ?? {}, next: data.length > 20 && last ? { before: last.created_at, beforeId: last.id } : null });
   } catch (error) { return boundaryFailure(error); }
 }
 
@@ -28,7 +30,7 @@ export async function POST(request: Request) {
     if (request.headers.get("X-Beetip-Member") !== user.id) throw new Error("PERMISSION");
     const input = parsed.data;
     if (input.version === 0 && input.listing.status !== "active") throw new Error("VALIDATION");
-    if (input.listing.status !== "closed" && input.listing.negotiable) throw new Error("VALIDATION");
+    if (input.listing.negotiable || input.listing.bound !== input.listing.fee) throw new Error("VALIDATION");
     const { data, error } = await client.rpc("save_listing", { p_operation_id: input.operationId, p_listing_id: input.listingId, p_version: input.version, p_listing: input.listing });
     if (error) return commandFailure(error);
     return reply({ ok: true, listingId: data });

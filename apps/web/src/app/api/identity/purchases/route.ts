@@ -4,12 +4,12 @@ import { commandFailure, protectedClient } from "../../../../server/identity/pro
 
 const messages: Record<string, string> = {
   "CONFLICT: Approved purchase budget exceeded": "Biaya bersih melebihi batas belanja untuk barang atau pesanan ini.",
-  "CONFLICT: Receipt line quantity exhausted": "Jumlah pada baris struk sudah dialokasikan. Perbarui status sebelum mencoba lagi.",
+  "CONFLICT: Receipt line quantity exhausted": "Jumlah pada baris struk sudah dialokasikan. Tunggu jumlah terbaru sebelum mencoba lagi.",
   "CONFLICT: Order item quantity exceeded": "Jumlah yang dipilih melebihi sisa barang yang disetujui.",
   "CONFLICT: Receipt reference already recorded": "Nomor struk ini sudah tercatat untuk toko dan tanggal yang sama.",
   "CONFLICT: Receipt image already recorded": "Foto struk ini sudah tercatat. Pilih struk yang sudah tersimpan.",
-  "CONFLICT: Purchase funding or approval pending": "Tunggu dana terverifikasi dan keputusan perubahan pesanan.",
-  "CONFLICT: Confirm all remaining quantities and provide a reason": "Perbarui status, tandai semua barang yang tersisa, lalu isi alasannya.",
+  "CONFLICT: Purchase funding or approval pending": "Belanja masih dijeda. Periksa status pembayaran, barang, atau pembatalan pada pesanan.",
+  "CONFLICT: Confirm all remaining quantities and provide a reason": "Tandai semua barang yang tersisa, lalu isi alasannya.",
 };
 
 export async function GET(request: Request) {
@@ -30,8 +30,11 @@ export async function POST(request: Request) {
     const { client, user } = await protectedClient();
     if (request.headers.get("X-Beetip-Member") !== user.id) throw new Error("PERMISSION");
     const input = parsed.data;
-    const { data, error } = await client.rpc("record_purchase", { p_order: input.orderId, p_operation_id: input.operationId,
-      p_version: input.version, p_action: input.action, p_payload: input.payload });
+    const { data, error } = input.action === "demo_item"
+      ? await client.rpc("record_demo_purchase", { p_order: input.orderId, p_operation_id: input.operationId,
+        p_version: input.version, p_item: input.payload.item, p_quantity: input.payload.quantity, p_total: input.payload.total })
+      : await client.rpc("record_purchase", { p_order: input.orderId, p_operation_id: input.operationId,
+        p_version: input.version, p_action: input.action, p_payload: input.payload });
     if (error) {
       const message = messages[error.message];
       if (message) return reply({ code: "CONFLICT", message }, 409);

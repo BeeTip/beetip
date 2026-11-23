@@ -42,6 +42,7 @@ export type Command =
   | { type: "withdraw"; offerId: string }
   | { type: "accept"; offerId: string }
   | { type: "takeRequest"; listingId: string }
+  | { type: "orderTrip"; listingId: string; items: ShoppingItem[]; destination: string }
   | { type: "moderateListing"; listingId: string; status: "active" | "paused" | "closed" | "removed"; reason: string; schedule?: Schedule; cutoff?: number }
   | { type: "supportOpen"; orderId?: string; text: string }
   | { type: "supportReply"; threadId: string; text: string }
@@ -171,9 +172,9 @@ export class DemoService implements ApplicationService {
       if (listing?.type === "request" && listing.cutoff > this.now()) listing.closed = false;
     }
   }
-  private createOrder(l: Listing, offer: Offer, id: string): Result<string> {
-    const order: Order = { id, listingId: l.id, customerId: l.type === "request" ? l.ownerId : offer.authorId, providerId: l.type === "request" ? offer.authorId : l.ownerId, terms: { title: l.title, item: offer.item, quantity: offer.quantity, budget: offer.budget, fee: offer.fee, destination: l.type === "request" ? l.destination ?? l.area : offer.destination, window: offer.window, items: structuredClone(l.type === "request" ? l.items : offer.items) }, budget: offer.budget, approvedItem: offer.item, state: "awaiting_payment", createdAt: this.now(), reservationUntil: this.now() + 900000, funding: [], receipts: [], transfers: [], ratings: [] };
-    this.state.orders.push(order); offer.status = "accepted"; if (l.type === "request") l.closed = true; return success(id);
+  private createOrder(l: Listing, terms: Omit<Order["terms"], "title">, participant: string, id: string): Result<string> {
+    const order: Order = { id, listingId: l.id, customerId: l.type === "request" ? l.ownerId : participant, providerId: l.type === "request" ? participant : l.ownerId, terms: { title: l.title, ...structuredClone(terms) }, budget: terms.budget, approvedItem: terms.item, state: "awaiting_payment", createdAt: this.now(), reservationUntil: this.now() + 900000, funding: [], receipts: [], transfers: [], ratings: [] };
+    this.state.orders.push(order); if (l.type === "request") l.closed = true; return success(id);
   }
   private apply(c: Command, id: string): Result<string> {
     if (c.type === "supportOpen") {
@@ -212,14 +213,27 @@ export class DemoService implements ApplicationService {
       listing.cancelled = true;
       return success(listing.id);
     }
-    if (c.type === "takeRequest") {
+    if (c.type === "takeRequest" || c.type === "orderTrip") {
       const listing = this.state.listings.find(l => l.id === c.listingId);
-      if (!listing || listing.type !== "request" || listing.negotiable) return fail("INVALID_STATE", "Permintaan ini memerlukan penawaran dan persetujuan peminta.");
+      if (!listing || listing.type !== (c.type === "takeRequest" ? "request" : "trip")) return fail("INVALID_STATE", "Listing tidak tersedia.");
       if (listing.ownerId === this.actorId || !this.state.members.find(m => m.id === listing.ownerId)?.verified) return fail("PERMISSION", "Diperlukan dua anggota terverifikasi yang berbeda.");
-      if (listingAvailability(listing, this.state.orders, this.now()) !== "Tersedia") return fail("CONFLICT", "Permintaan sudah tidak tersedia.");
-      if (listing.budget > listing.spendingCapacity) return fail("CONFLICT", "Batas belanja tidak mencukupi.");
-      const offer: Offer = { id: `${id}-offer`, listingId: listing.id, authorId: this.actorId, fee: listing.fee, budget: listing.budget, item: listing.item, quantity: listing.quantity, items: listing.items, destination: listing.destination ?? listing.area, window: listing.window, status: "accepted" };
-      this.state.offers.push(offer); return this.createOrder(listing, offer, id);
+      if (listingAvailability(listing, this.state.orders, this.now()) !== "Tersedia") return fail("CONFLICT", "Listing sudah tidak tersedia.");
+      const request = c.type === "takeRequest";
+      const items = request ? listing.items : c.items;
+      const destination = request ? listing.destination ?? listing.area : c.destination.trim();
+      if (!request && (!text(destination) || destination.length > 200 || !validItems(c.items))) return fail("VALIDATION", "Periksa barang, alamat tujuan, dan batas belanja Rp150.000.");
+      const budget = request ? listing.budget : itemBudget(c.items);
+      const active = this.state.orders.filter(o => o.listingId === listing.id && o.state !== "cancelled");
+      if (!request && active.some(o => o.customerId === this.actorId && o.state === "awaiting_payment")) {
+        return fail("CONFLICT", "Kamu masih punya pesanan yang menunggu pembayaran untuk listing ini.");
+      }
+      if (active.reduce((sum, o) => sum + (o.amendment?.status === "pending" ? o.amendment.budget : o.budget), 0) + budget > listing.spendingCapacity) {
+        return fail("CONFLICT", "Kapasitas belanja listing tidak mencukupi.");
+      }
+      return this.createOrder(listing, {
+        item: request ? listing.item : itemSummary(c.items), quantity: request ? listing.quantity : c.items.reduce((sum, row) => sum + row.quantity, 0),
+        budget, fee: listing.fee, destination, window: listing.window, items,
+      }, this.actorId, id);
     }
     if (c.type === "verifyMember") {
       if (!this.actor?.admin) return fail("PERMISSION", "Administrator diperlukan.");
@@ -264,7 +278,10 @@ export class DemoService implements ApplicationService {
       if (offer.window !== l.window) return fail("CONFLICT", "Jadwal berubah. Anggota perlu mengirim ulang penawaran pada jadwal baru.");
       const active = this.state.orders.filter(o => o.listingId === l.id && o.state !== "cancelled");
       if (active.length >= (l.type === "request" ? 1 : l.capacity) || active.reduce((n, o) => n + (o.amendment?.status === "pending" ? o.amendment.budget : o.budget), 0) + offer.budget > l.spendingCapacity) return fail("CONFLICT", "Kapasitas pelanggan atau dana trip tidak mencukupi.");
-      return this.createOrder(l, offer, id);
+      offer.status = "accepted";
+      return this.createOrder(l, { item: offer.item, quantity: offer.quantity, budget: offer.budget, fee: offer.fee,
+        destination: l.type === "request" ? l.destination ?? l.area : offer.destination, window: offer.window, items: l.type === "request" ? l.items : offer.items,
+      }, offer.authorId, id);
     }
     const order = this.state.orders.find(o => "orderId" in c && o.id === c.orderId);
     if (!order || !this.allowed(order)) return fail("PERMISSION", "Pesanan hanya dapat diakses peserta dan administrator.");

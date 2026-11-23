@@ -57,7 +57,7 @@ function Decision({ listing, memberId, reload }: { listing: ModerationListing; m
   return <article className="panel stack">
     <h2>{listing.title}</h2>
     <p>{statuses[listing.status]}{listing.moderated ? " oleh operator" : ""}</p>
-    <p>Batas penawaran: {new Date(listing.cutoff).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</p>
+    <p>Batas pemesanan: {new Date(listing.cutoff).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })} WIB</p>
     <form className="stack" onSubmit={submit}>
       <label className="field">Status baru
         <select required value={nextStatus} disabled={busy || uncertain} onChange={event => setStatus(event.target.value as typeof status)}>

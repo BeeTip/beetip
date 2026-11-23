@@ -8,6 +8,9 @@ const receiptHeader = z.object({ merchant: z.string().trim().min(1).max(100), re
 const command = z.object({ orderId: z.uuid(), operationId: z.uuid(), version: z.number().int().min(1) });
 
 export const purchaseCommandSchema = z.discriminatedUnion("action", [
+  command.extend({ action: z.literal("demo_item"), payload: z.object({
+    item: index, quantity: z.number().int().min(1).max(50), total: money.min(1).max(150000),
+  }).strict() }).strict(),
   command.extend({ action: z.literal("receipt"), payload: receiptHeader.extend({
     discount: money.max(4_000_000_000), imageHash: z.string().regex(/^[a-f0-9]{64}$/),
     lines: z.array(z.object({ label: z.string().trim().min(1).max(100), quantity: z.number().int().min(1).max(1000), gross: money.min(1).max(100_000_000) }).strict()).min(1).max(40),

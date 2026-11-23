@@ -44,12 +44,13 @@ function Reason({ label = "Alasan" }: { label?: string }) {
   return <label className="field">{label}<textarea name="reason" required maxLength={1000} rows={3} /></label>;
 }
 
-export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey = 0, onChange }: {
-  orderId: string; memberId: string; boothDemo?: boolean; refreshKey?: number; onChange?: () => void;
+export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey = 0, onChange, standalone = false }: {
+  orderId: string; memberId: string; boothDemo?: boolean; refreshKey?: number; onChange?: () => void; standalone?: boolean;
 }) {
   const [view, setView] = useState<OrderCaseView | null>(null);
   const [storage, setStorage] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,15 +64,15 @@ export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey =
     }).then(body => {
       if (controller.signal.aborted) return;
       if (body.memberId !== memberId || body.orderId !== orderId) throw new Error("Sesi berubah. Muat ulang halaman.");
-      setView(body.data); setStorage(body.storageAvailable === true);
+      setView(body.data); setStorage(body.storageAvailable === true); setLoadError("");
     }).catch(failure => {
       if (controller.signal.aborted) return;
-      setView(null); setError(failure.name === "Error" ? failure.message : "Status kasus belum tersedia. Coba lagi.");
+      setLoadError(failure.name === "Error" ? failure.message : "Status kasus belum tersedia. Coba lagi.");
     });
     return () => controller.abort();
   }, [orderId, memberId, refreshKey, refresh]);
 
-  function reload() { setError(""); setRefresh(value => value + 1); }
+  function reload() { setLoadError(""); setRefresh(value => value + 1); }
 
   async function submit(form: HTMLFormElement, action: Action, payload: Record<string, unknown>, photo?: File) {
     if (active.current) return;
@@ -117,14 +118,13 @@ export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey =
   const proposal = orderCase?.proposal;
   const demo = view?.boothDemo ?? boothDemo ?? false;
   const open = orderCase?.state === "open";
-  const support = `/support?orderId=${encodeURIComponent(orderId)}`;
   return <section className="panel stack" aria-label="Pembatalan dan sengketa" aria-busy={busy}>
-    <h2>Pembatalan dan sengketa</h2>
-    {error && <div role="alert"><p>{error}</p><Button type="button" variant="secondary" onClick={reload}>Muat ulang kasus</Button>
-      <p className="small">Petugas dapat memeriksa MFA di <Link href="/account/affiliation">keamanan akun</Link>.</p></div>}
-    {(view || boothDemo === false) && !demo && <Link href={support}>Minta bantuan untuk pesanan ini</Link>}
+    {!standalone && <h2>Pembatalan dan sengketa</h2>}
+    {loadError && <div role="alert" className="stack"><p>{loadError}</p><Button type="button" variant="secondary" onClick={reload}>Coba lagi</Button>
+      {!standalone && <p className="small">Petugas dapat memeriksa MFA di <Link href="/account/affiliation">keamanan akun</Link>.</p>}</div>}
+    {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    {!view && !error && <p role="status">Memuat kasus pesanan...</p>}
+    {!view && !loadError && <p role="status">Memuat kasus pesanan...</p>}
     {view && <>
       {orderCase && <>
         <h3>{kinds[orderCase.kind]} {demo && orderCase.state === "dismissed" ? "ditutup" : states[orderCase.state]}</h3>
@@ -179,14 +179,14 @@ export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey =
           <Button disabled={busy} type="submit">Simpan keputusan</Button>
         </form>}
       </>}
-      {demo && !open && view.canCancel && <details>
-        <summary>Ajukan pembatalan pesanan</summary>
+      {demo && !open && view.canCancel && <div className="stack">
+        <h2>Ajukan pembatalan pesanan</h2>
         <form className="stack" onSubmit={event => send(event, "open", () => ({ kind: "cancellation" }))}>
           <p>Belanja dan serah terima dijeda sampai petugas meninjau pembatalan.</p>
           <Reason label="Alasan pembatalan" />{storage && <Photo />}
           <Button disabled={busy} type="submit">Ajukan pembatalan</Button>
         </form>
-      </details>}
+      </div>}
       {demo && !open && view.canDispute && storage && <details>
         <summary>Ajukan sengketa pesanan</summary>
         <form className="stack" onSubmit={event => send(event, "open", () => ({ kind: "dispute" }))}>
@@ -194,7 +194,7 @@ export function ConnectedOrderCases({ orderId, memberId, boothDemo, refreshKey =
           <Button disabled={busy} type="submit">Ajukan sengketa</Button>
         </form>
       </details>}
-      {demo && view.canDispute && !storage && <p>Unggahan bukti belum tersedia. <Link href={support}>Hubungi bantuan</Link> untuk melaporkan masalah pesanan.</p>}
+      {demo && view.canDispute && !storage && <p>Unggahan bukti belum tersedia.</p>}
       {!orderCase && (!demo || (!view.canCancel && !view.canDispute)) && <p>Belum ada kasus untuk pesanan ini.</p>}
     </>}
   </section>;

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { amendmentCommandSchema, type AmendmentItem, type AmendmentView } from "@beetip/validation";
 import { Button } from "./ui";
+import styles from "./connected-order.module.css";
 
 const endpoint = "/api/identity/amendments";
 const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
@@ -10,6 +11,7 @@ const labels = { pending: "Menunggu persetujuan", approved: "Disetujui", rejecte
 
 function Terms({ items, budget }: { items: AmendmentItem[]; budget: number }) {
   return <>
+    {items.length === 0 && <p>Tidak ada barang tersisa. Pesanan akan dibatalkan jika laporan disetujui.</p>}
     <ul className="list-disc break-words pl-5">{items.map((item, index) =>
       <li key={index}>{item.name} × {item.quantity} ({money.format(item.unitBudget)} per barang){item.specification && <span> · {item.specification}</span>}</li>
     )}</ul>
@@ -17,43 +19,88 @@ function Terms({ items, budget }: { items: AmendmentItem[]; budget: number }) {
   </>;
 }
 
-function Proposal({ items, disabled, propose }: { items: AmendmentItem[]; disabled: boolean; propose: (items: AmendmentItem[], reason: string) => void }) {
-  const nextKey = useRef(items.length);
-  const [rows, setRows] = useState(() => items.map((item, key) => ({ ...item, key })));
-  const budget = rows.reduce((total, item) => total + item.quantity * item.unitBudget, 0);
+function sameItem(before: AmendmentItem, after?: AmendmentItem) {
+  return before.name === after?.name && before.specification === after.specification && before.quantity === after.quantity && before.unitBudget === after.unitBudget;
+}
 
-  function edit(key: number, update: Partial<AmendmentItem>) {
-    setRows(current => current.map(item => item.key === key ? { ...item, ...update } : item));
-  }
+function ItemChange({ current, next, budget, nextBudget }: {
+  current: AmendmentItem[]; next: AmendmentItem[]; budget: number; nextBudget: number;
+}) {
+  const removed = current.length > next.length;
+  const changed = removed
+    ? current.findIndex((_, index) => current.filter((_, other) => other !== index).every((item, position) => sameItem(item, next[position])))
+    : current.findIndex((item, index) => !sameItem(item, next[index]));
+  if (changed < 0) return <Terms items={next} budget={nextBudget} />;
+  const before = current[changed];
+  const after = removed ? undefined : next[changed];
+  return <>
+    <div className={styles.itemChange}>
+      <div><p>Barang saat ini</p><strong>{before.quantity}× {before.name}</strong>{before.specification && <p>{before.specification}</p>}
+        <p>{money.format(before.unitBudget)} per barang</p></div>
+      <div><p>{removed ? "Perubahan" : "Barang pengganti"}</p>{after ? <><strong>{after.quantity}× {after.name}</strong>{after.specification && <p>{after.specification}</p>}
+        <p>{money.format(after.unitBudget)} per barang</p></> : <strong>Hapus barang</strong>}</div>
+    </div>
+    {next.length > 0 ? <p>Batas belanja <strong>{money.format(budget)} → {money.format(nextBudget)}</strong>.</p>
+      : <p>Pesanan akan dibatalkan jika laporan disetujui.</p>}
+  </>;
+}
+
+function Proposal({ items, editableItems, disabled, propose }: {
+  items: AmendmentItem[]; editableItems?: number[]; disabled: boolean;
+  propose: (items: AmendmentItem[], reason: string) => void;
+}) {
+  const [selected, setSelected] = useState<number>();
+  const [replacement, setReplacement] = useState("replace");
+  const [price, setPrice] = useState(0);
+  const editable = editableItems ?? items.map((_, index) => index);
+  const item = selected === undefined ? undefined : items[selected];
+  const remove = replacement === "remove";
+  const otherItems = items.reduce((sum, line, index) => sum + (selected === index ? 0 : line.unitBudget * line.quantity), 0);
+  const maxPrice = item ? Math.floor((150000 - otherItems) / item.quantity) : 150000;
+  const budget = otherItems + (remove || !item ? 0 : item.quantity * price);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
-    propose(rows.map(item => ({ name: item.name, specification: item.specification, quantity: item.quantity, unitBudget: item.unitBudget })), reason);
+    if (!item || selected === undefined || !editable.includes(selected)) return;
+    const data = new FormData(event.currentTarget);
+    const next = remove ? items.filter((_, index) => index !== selected) : items.map((line, index) => index === selected ? {
+      name: String(data.get("name")), specification: String(data.get("specification")), quantity: item.quantity, unitBudget: price,
+    } : line);
+    propose(next, String(data.get("reason") ?? ""));
   }
 
+  if (editable.length === 0) return <p>Semua barang sudah tercatat dalam progres belanja.</p>;
   return <form onSubmit={submit}><fieldset className="stack min-w-0" disabled={disabled}>
-    {rows.map((item, index) => <fieldset key={item.key} className="stack min-w-0">
-      <legend>Barang {index + 1}</legend>
-      <label>Nama barang<input placeholder="Contoh: Nasi ayam" value={item.name} required maxLength={100} onChange={event => edit(item.key, { name: event.target.value })} /></label>
-      <label>Spesifikasi<input placeholder="Contoh: Sambal dipisah" value={item.specification} maxLength={200} onChange={event => edit(item.key, { specification: event.target.value })} /></label>
-      <label>Jumlah<input type="number" inputMode="numeric" placeholder="Contoh: 2" value={item.quantity || ""} required min={1} max={50} onChange={event => edit(item.key, { quantity: Number(event.target.value) })} /></label>
-      <label>Batas harga per barang (Rp)<input type="number" inputMode="numeric" placeholder="Contoh: 25000" value={item.unitBudget || ""} required min={1000} max={150000} onChange={event => edit(item.key, { unitBudget: Number(event.target.value) })} /></label>
-      {rows.length > 1 && <Button type="button" variant="secondary" onClick={() => setRows(current => current.filter(row => row.key !== item.key))}>Hapus barang {index + 1}</Button>}
-    </fieldset>)}
-    {rows.length < 20 && <Button type="button" variant="secondary" onClick={() => {
-      const key = nextKey.current++;
-      setRows(current => [...current, { key, name: "", specification: "", quantity: 1, unitBudget: 1000 }]);
-    }}>Tambah barang</Button>}
-    <label>Alasan perubahan<textarea name="reason" required maxLength={400} /></label>
-    <p>Batas belanja yang diusulkan {money.format(budget)}.</p>
-    {budget > 150000 && <p role="alert">Batas belanja maksimal Rp150.000.</p>}
-    <Button type="submit" disabled={budget > 150000}>Kirim usulan</Button>
+    <label className="field">Barang yang bermasalah<select required value={selected ?? ""} onChange={event => {
+      const index = Number(event.target.value);
+      setSelected(index);
+      setReplacement("replace");
+      setPrice(items[index].unitBudget);
+    }}>
+      <option value="" disabled>Pilih barang</option>
+      {editable.map(index => <option key={index} value={index}>{items[index]?.name} ({items[index]?.quantity})</option>)}
+    </select></label>
+    {item && <>
+      <fieldset className={styles.issueChoice}>
+        <legend>Solusi untuk pelanggan</legend>
+        <label><input type="radio" name="replacement" value="replace" checked={!remove} onChange={() => setReplacement("replace")} />Ganti barang</label>
+        <label><input type="radio" name="replacement" value="remove" checked={remove} onChange={() => setReplacement("remove")} />Hapus barang</label>
+      </fieldset>
+      {!remove && <div className="stack" key={selected}>
+        <label className="field">Nama barang pengganti<input name="name" placeholder="Contoh: Nasi bakar" required maxLength={100} /></label>
+        <label className="field">Catatan barang pengganti (opsional)<input name="specification" maxLength={200} /></label>
+        <label className="field">Harga per barang (Rp)<input type="number" inputMode="numeric" value={price || ""} required min={1000} max={maxPrice} onChange={event => setPrice(Number(event.target.value))} /></label>
+      </div>}
+      <label className="field">Alasan perubahan<textarea name="reason" placeholder="Contoh: Barang ini sudah habis di toko." required maxLength={400} /></label>
+      <p>{remove && items.length === 1 ? "Jika pelanggan setuju, pesanan akan dibatalkan." : <>Batas belanja setelah perubahan <strong>{money.format(budget)}</strong>.</>}</p>
+      {budget > 150000 && <p role="alert">Batas belanja maksimal Rp150.000.</p>}
+      <Button type="submit" disabled={budget > 150000}>Kirim ke pelanggan</Button>
+    </>}
   </fieldset></form>;
 }
 
-export function ConnectedAmendments({ orderId, memberId, refreshKey, completed, onChange }: {
-  orderId: string; memberId: string; refreshKey: number; completed?: boolean; onChange: () => void;
+export function ConnectedAmendments({ orderId, memberId, refreshKey, completed, editableItems, onChange }: {
+  orderId: string; memberId: string; refreshKey: number; completed?: boolean; editableItems?: number[]; onChange: () => void;
 }) {
   const [view, setView] = useState<AmendmentView | null>(null);
   const [readError, setReadError] = useState("");
@@ -77,10 +124,7 @@ export function ConnectedAmendments({ orderId, memberId, refreshKey, completed, 
         setReadError("");
       }
     }).catch(failure => {
-      if (!controller.signal.aborted) {
-        setView(null);
-        setReadError(failure.name === "Error" ? failure.message : "Status perubahan belum tersedia.");
-      }
+      if (!controller.signal.aborted) setReadError(failure.name === "Error" ? failure.message : "Status perubahan belum tersedia.");
     });
     return () => controller.abort();
   }, [orderId, memberId, refreshKey]);
@@ -101,7 +145,7 @@ export function ConnectedAmendments({ orderId, memberId, refreshKey, completed, 
       if (response.ok && result.ok === true && typeof result.amendmentId === "string") {
         attempt.current = null;
         setView(null);
-        setNotice(action === "propose" ? "Usulan dikirim." : action === "approve" ? "Perubahan disetujui." : "Usulan ditolak.");
+        setNotice(action === "propose" ? "Laporan dikirim ke pelanggan." : action === "approve" ? "Perubahan disetujui." : "Perubahan ditolak.");
         onChange();
       } else if ([400, 401, 403, 409].includes(response.status) && result.ok === false) {
         attempt.current = null;
@@ -132,31 +176,33 @@ export function ConnectedAmendments({ orderId, memberId, refreshKey, completed, 
   }
 
   return <section className="stack" aria-labelledby="amendments-title">
-    <h2 id="amendments-title">Perubahan pesanan</h2>
+    <h2 id="amendments-title">Barang habis atau perlu diganti</h2>
     {readError && <div role="alert"><p>{readError}</p><Button type="button" onClick={onChange}>Coba lagi</Button></div>}
-    {!view && !readError && <p role="status">Memuat perubahan pesanan...</p>}
+    {!view && !readError && <p role="status">Memuat rincian barang...</p>}
     {view && <>
       {view.version > 1 && <div className="stack">
-        <h3>Rincian yang berlaku · Versi {view.version}</h3>
+        <h3>Barang dalam pesanan</h3>
         <Terms items={view.items} budget={view.budget} />
       </div>}
       {pending && <div className="stack">
-        <h3>Usulan {pending.revision} · {labels.pending}</h3>
+        <h3>{labels.pending}</h3>
         <p className="break-words">{pending.reason}</p>
-        <Terms items={pending.items} budget={pending.budget} />
-        <p>Total jika disetujui {money.format(pending.budget + view.fee)}, termasuk ongkos. Belanja menunggu keputusan dan dana terverifikasi yang cukup.</p>
+        <ItemChange current={view.items} next={pending.items} budget={view.budget} nextBudget={pending.budget} />
+        {pending.items.length > 0 && <p>Total demo jika disetujui <strong>{money.format(pending.budget + view.fee)}</strong>, termasuk ongkos.</p>}
+        <p>Belanja dilanjutkan setelah pelanggan memilih.</p>
         {view.editable && !completed && !view.provider && <>
           <Button type="button" disabled={busy || retry} onClick={() => command({ action: "approve", amendmentId: pending.id })}>Setujui perubahan</Button>
           <Button type="button" variant="secondary" disabled={busy || retry} onClick={() => command({ action: "reject", amendmentId: pending.id })}>Tolak perubahan</Button>
         </>}
       </div>}
-      {view.editable && !completed && view.provider && !pending &&
-        <details key={view.version} className="stack">
-          <summary>Usulkan perubahan barang atau biaya</summary>
-          <Proposal items={view.items} disabled={busy || retry} propose={(items, reason) => command({ action: "propose", items, reason })} />
-        </details>}
+      {view.editable && !completed && view.provider && !pending && <>
+        <p>Pilih satu barang dan beri tahu pelanggan apa yang perlu diubah.</p>
+        <Proposal key={view.version} items={view.items} editableItems={editableItems} disabled={busy || retry}
+          propose={(items, reason) => command({ action: "propose", items, reason })} />
+      </>}
+      {!pending && (!view.editable || completed || !view.provider) && view.history.length === 0 && <p>Belum ada laporan masalah barang.</p>}
       {view.history.filter(entry => entry.state !== "pending").map(entry => <details key={entry.id}>
-        <summary>Usulan {entry.revision} · {labels[entry.state]}</summary>
+        <summary>Laporan {entry.revision} · {labels[entry.state]}</summary>
         <p className="break-words">{entry.reason}</p>
         <Terms items={entry.items} budget={entry.budget} />
       </details>)}

@@ -18,7 +18,7 @@ describe("UX workflow contracts", () => {
     expect(h.run("customer2", c).ok).toBe(false);
     expect(h.state.orders.filter(o => o.listingId === c.listingId)).toHaveLength(1);
     expect(h.state.orders.at(-1)?.terms.destination).toBe("Lobby kampus, meja resepsionis");
-    expect(h.run("provider", { type: "takeRequest", listingId: "request-coffee" }).ok).toBe(false);
+    expect(h.run("provider", { type: "takeRequest", listingId: "request-coffee" }).ok).toBe(true);
   });
   it("moderation blocks offers and acceptance but leaves existing fulfillment usable", () => {
     const h = setup(); const l = h.state.listings.find(l => l.id === "trip-kfc")!;

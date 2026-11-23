@@ -49,7 +49,7 @@ export async function checkStaging({ origin, bypass, allowLocal = false, exposur
     } else {
       const home = await send("/", {}, false);
       assert.equal(home.status, 200, "Public board must not require sign-in");
-      assert((await home.text()).includes("Mau titip apa hari ini?"), "Public board missing");
+      assert.match(await home.text(), /Mau titip apa(?: |<br\s*\/?\s*>)hari ini\?/, "Public board missing");
       const board = await send("/api/listings", {}, false);
       assert.equal(board.status, 200, "Public listing projection unavailable");
       privateResponse(board);

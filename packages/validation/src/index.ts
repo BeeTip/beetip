@@ -67,8 +67,6 @@ export { acceptsMutation, accountRedirect, applicationMode, authInputSchema, aut
 export { affiliationIdSchema, affiliationInputSchema, evidenceType, mfaInputSchema, staffInputSchema, staffRoles } from "./affiliation";
 export { boardQuerySchema, connectedListingSchema, listingCommandSchema, ownListingQuerySchema, wibInput, wibTimestamp } from "./connected-listings";
 export type { ConnectedListingInput, OwnListing, PublicListing } from "./connected-listings";
-export { offerCommandSchema, offerQuerySchema } from "./connected-offers";
-export type { OfferCommand, ConnectedOffer, OfferListing } from "./connected-offers";
 export { acceptanceCommandSchema, demoPaymentSchema, orderQuerySchema, ordersPageSchema } from "./connected-orders";
 export type { AcceptanceCommand, ConnectedOrder } from "./connected-orders";
 export { amendmentCommandSchema } from "./connected-amendments";
@@ -78,6 +76,6 @@ export type { OrderCaseCommand, OrderCaseQueue, OrderCaseView } from "./order-ca
 export { handoverCommandSchema, handoverCodePattern, issuedHandoverSchema, type HandoverCommand } from "./connected-handover";
 export type { PurchaseCommand, PurchaseView } from "./connected-purchase";
 export type { AmendmentCommand, AmendmentItem, AmendmentRecord, AmendmentView } from "./connected-amendments";
-export { chatCommandSchema, chatQuerySchema, mergeChat } from "./connected-chat";
-export type { ChatMessage, ChatPage } from "./connected-chat";
+export { chatCommandSchema, chatInboxQuerySchema, chatQuerySchema, mergeChat } from "./connected-chat";
+export type { ChatMessage, ChatPage, ChatSummary } from "./connected-chat";
 export { supportCaseActions, supportCategories, supportCommandSchema, supportQuerySchema, supportReferenceSchema } from "./connected-support";

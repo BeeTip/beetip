@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { PackageCheck } from "lucide-react";
 import { handoverCodePattern, handoverCommandSchema, issuedHandoverSchema, type HandoverCommand } from "@beetip/validation";
 import { Button } from "./ui";
+import styles from "./connected-order.module.css";
 
 const handoverLifetimeMs = 60_000;
 type Challenge = { code: string; displayUntil: number; qr?: string };
@@ -92,7 +94,7 @@ export function ConnectedHandover({ orderId, memberId, orderState, provider, onC
       onChange();
     } catch {
       if (!controller.signal.aborted) {
-        setError("Hasil belum dapat dipastikan. Perbarui status sebelum mencoba lagi.");
+        setError("Hasil belum dapat dipastikan. Tunggu status terbaru sebelum mencoba lagi.");
         onChange();
       }
     } finally {
@@ -137,10 +139,12 @@ export function ConnectedHandover({ orderId, memberId, orderState, provider, onC
     }
   }
 
-  return <section className="stack" aria-label="Serah terima pesanan">
-    <h2>Serah terima pesanan</h2>
+  return <section className="panel stack" aria-label="Serah terima pesanan">
+    <div className={styles.headingRow}><PackageCheck size={21} aria-hidden /><h2>Serah terima pesanan</h2></div>
     {state === "delivery_confirmed" ? <p role="status">Serah terima dikonfirmasi.</p> : <>
-      <p>Konfirmasi ini mencatat penerimaan barang. Dana simulasi tetap mengikuti proses terpisah.</p>
+      <p>{state !== "delivering" ? "Berangkat ke titik serah terima saat barang siap dibawa." : provider
+        ? "Minta pelanggan menunjukkan kode saat barang sudah diterima. Masukkan kode atau pindai QR."
+        : "Buat kode saat barang sudah diterima. Tunjukkan kode kepada jastiper untuk menyelesaikan pesanan."}</p>
       {state !== "delivering" ? <Button type="button" disabled={busy} onClick={() => void send({ action: "start", orderId })}>Mulai pengantaran</Button> : provider ?
         <>
           <form className="stack" autoComplete="off" onSubmit={event => {
@@ -182,7 +186,7 @@ export function ConnectedHandover({ orderId, memberId, orderState, provider, onC
           {challenge && <div className="qr-panel">
             {challenge.qr && <Image src={challenge.qr} width={220} height={220} alt="QR serah terima pesanan" unoptimized />}
             <p>Kode cadangan <strong>{challenge.code}</strong></p>
-            <p>Tunjukkan kode kepada penyedia. Kode berlaku selama 60 detik sejak dibuat.</p>
+            <p>Tunjukkan kode kepada jastiper. Kode berlaku selama 60 detik sejak dibuat.</p>
           </div>}
         </>}
       {busy && <p role="status">Memproses serah terima...</p>}

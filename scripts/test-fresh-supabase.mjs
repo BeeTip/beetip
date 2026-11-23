@@ -43,7 +43,8 @@ try {
   assert.deepEqual(sqlRegistry, notificationRegistry, "Migrated notification rules differ from TypeScript");
   console.log(`PASS ${rows.length} migrated notification rules match TypeScript`);
 
-  for (const file of readdirSync(tests).filter(name => name.endsWith(".sql") && name !== "local_platform.sql").sort()) {
+  const historical = new Set(["local_platform.sql", "notification_inbox.sql", "versioned_offers.sql"]);
+  for (const file of readdirSync(tests).filter(name => name.endsWith(".sql") && !historical.has(name)).sort()) {
     try {
       await client.query(readFileSync(new URL(file, tests), "utf8"));
       console.log(`PASS ${file}`);

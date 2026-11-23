@@ -31,7 +31,7 @@ test("multi-item creation, fixed acceptance, role dashboard and persisted suppor
   await page.getByRole("button", { name: "Lanjut", exact: true }).click(); await expect(page.getByRole("checkbox", { name: /nego/i })).toHaveCount(0);
   await page.getByRole("button", { name: "Terbitkan listing" }).click(); await expect(page).toHaveURL(/\/listings\/demo-/); const listing = page.url();
   await persona(page, "provider"); await page.goto(listing); await expect(page.getByText("Meja resepsionis gedung A", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Saya bisa belikan", exact: true }).click(); await page.getByRole("button", { name: "Setujui dan ambil titipan", exact: true }).click();
+  await page.getByRole("button", { name: "Ambil titipan", exact: true }).click(); await page.getByRole("button", { name: "Ambil titipan sekarang", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\/demo-/); const order = page.url(); await expect(page.getByText("Meja resepsionis gedung A", { exact: true })).toBeVisible();
   await page.goto("/trips"); await expect(page.locator(".order-card").filter({ hasText: "Kopi dan roti untuk kelas" })).toBeVisible();
   await page.goto(order); await page.getByRole("link", { name: "Hubungi bantuan" }).click();
@@ -45,9 +45,9 @@ test("multi-item creation, fixed acceptance, role dashboard and persisted suppor
 test("administrator pauses and restores a listing without changing existing orders", async ({ page }) => {
   await persona(page, "admin1"); await page.goto("/admin"); await page.getByLabel("Cari listing untuk dikelola").fill("roti");
   await page.getByText("Tolong belikan roti · Tersedia", { exact: true }).click(); await page.getByLabel("Alasan tindakan").fill("Periksa toko"); await page.getByRole("button", { name: "Simpan status listing" }).click();
-  await persona(page, "provider"); await page.goto("/listings/request-fixed"); await expect(page.getByRole("button", { name: "Saya bisa belikan", exact: true })).toBeDisabled();
+  await persona(page, "provider"); await page.goto("/listings/request-fixed"); await expect(page.getByRole("button", { name: "Ambil titipan", exact: true })).toBeDisabled();
   await page.goto("/orders/BTP-002"); await expect(page.getByRole("button", { name: "Mulai pembelian" })).toBeEnabled();
   await persona(page, "admin1"); await page.goto("/admin"); await page.getByLabel("Cari listing untuk dikelola").fill("roti"); await page.getByText("Tolong belikan roti · Dijeda administrator", { exact: true }).click();
   await page.getByLabel("Tindakan listing").selectOption("active"); await page.getByLabel("Alasan tindakan").fill("Toko tersedia"); await page.getByRole("button", { name: "Simpan status listing" }).click();
-  await persona(page, "provider"); await page.goto("/listings/request-fixed"); await expect(page.getByRole("button", { name: "Saya bisa belikan", exact: true })).toBeEnabled();
+  await persona(page, "provider"); await page.goto("/listings/request-fixed"); await expect(page.getByRole("button", { name: "Ambil titipan", exact: true })).toBeEnabled();
 });

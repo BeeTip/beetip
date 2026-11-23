@@ -53,13 +53,12 @@ try {
   await owner.query("insert into private.funding_accounts(id,label) values($1,'Akun simulasi')", [account]);
   const simulate = (actor, orderId) => first(actor.client, "select public.confirm_booth_payment($1)", [orderId]);
   async function order({ buyer = customer, paid = true } = {}) {
-    const listing = uuid(), offer = uuid();
+    const listing = uuid();
     await owner.query(`insert into public.listings(id,owner_id,type,title,shop,category,area,destination,items,budget,fee,bound,negotiable,capacity,spending_capacity,start_at,end_at,cutoff_at,status)
       values($1,$2,'trip','Uji serah terima','Warung','Makanan','Alam Sutera','Kampus',$3,40000,5000,5000,false,2,100000,
         now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`,
     [listing, provider.id, JSON.stringify([{ name: "Nasi", specification: "", quantity: 2, unitBudget: 20000 }])]);
-    await buyer.client.query("select public.save_offer($1,$2,$3,0,1,5000,'save')", [uuid(), offer, listing]);
-    const id = await first(provider.client, "select public.accept_order($1,$2,1,$3,1)", [uuid(), listing, offer]);
+    const id = await first(buyer.client, "select public.place_order($1,$2,1)", [uuid(), listing]);
     if (paid) await simulate(buyer, id);
     return id;
   }
@@ -140,7 +139,7 @@ try {
   assert.equal(await first(owner, "select count(*)::int from private.audit_events where target_id=$1 and event_type='booth_payment_confirmed'", [booth]), 1);
   assert.equal(await first(outsider.client, "select count(*)::int from public.orders where id=$1", [booth]), 0);
   const reservation = await first(owner, "select row_to_json(r) from (select expires_at, funding_verified_at from public.reservations where order_id=$1) r", [booth]);
-  assert(Date.parse(reservation.expires_at) > Date.now()+23*60*60*1000);
+  assert.equal(reservation.expires_at, "infinity", "Paid demo keeps its reservation until the order closes");
   assert.equal(reservation.funding_verified_at, null);
   await assert.rejects(owner.query("insert into private.funding_submissions(order_id,account_id,reference,amount) values($1,$2,'BOOTHPAYMENT',45000)", [booth, account]), /Payment is disabled/);
   await first(customer.client, "select public.btp08_send($1,$2,'Siap untuk demo')", [booth, uuid()]);

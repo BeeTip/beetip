@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       return reply({ ok: false, code: "ALREADY_RATED", message: "Penilaian sudah dikirim. Muat ulang penilaian." }, 409);
     }
     if (error?.message === "CONFLICT: Order is not eligible for rating") {
-      return reply({ ok: false, code: "CONFLICT", message: "Pesanan belum dapat dinilai. Perbarui status pesanan." }, 409);
+      return reply({ ok: false, code: "CONFLICT", message: "Penilaian tersedia setelah pesanan diterima." }, 409);
     }
     if (error) return commandFailure(error);
     return reply({ ok: true, memberId: user.id, rating: data });

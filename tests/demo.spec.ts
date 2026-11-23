@@ -38,13 +38,13 @@ test("handover and second-admin refund reconcile the PRD example", async ({ page
   await expect(page.getByRole("heading", { name: "Bagaimana pengalamanmu?" })).toHaveCount(0);
 });
 
-test("customer request completes from offer to settlement", async ({ page }) => {
+test("customer request completes from direct claim to settlement", async ({ page }) => {
   await persona(page, "provider"); await page.goto("/listings/request-coffee");
-  await page.getByRole("button", { name: "Kirim / revisi penawaran" }).click();
-  await persona(page, "customer"); await page.goto("/listings/request-coffee");
-  await page.getByRole("button", { name: "Terima penawaran" }).click();
+  await page.getByRole("button", { name: "Ambil titipan", exact: true }).click();
+  await page.getByRole("button", { name: "Ambil titipan sekarang", exact: true }).click();
   await expect(page).toHaveURL(/\/orders\/demo-/);
   const url = page.url();
+  await persona(page, "customer"); await page.goto(url);
   await page.getByRole("button", { name: "Simulasikan pembayaran" }).click();
   await expect(page.getByText("Pembayaran demo dikonfirmasi", { exact: true })).toBeVisible();
   await persona(page, "provider"); await page.goto(url);
@@ -80,12 +80,10 @@ test("provider trip accepts three customers independently", async ({ page }) => 
     await persona(page, customer); await page.goto(listingURL);
     await page.getByLabel("Nama barang 1").fill("Teh susu");
     await page.getByLabel("Alamat tujuan").fill("Lobby kampus");
-    await page.getByRole("button", { name: "Kirim / revisi penawaran" }).click();
-    await persona(page, "provider"); await page.goto(listingURL);
-    await page.getByRole("button", { name: "Terima penawaran" }).click();
+    await page.getByRole("button", { name: "Pesan titipan", exact: true }).click();
     await expect(page).toHaveURL(/\/orders\/demo-/); orders.push(page.url());
   }
-  await page.goto("/trips");
+  await persona(page, "provider"); await page.goto("/trips");
   await page.getByRole("link", { name: "Kelola jasa titip" }).last().click();
   await expect(page.locator(".order-card")).toHaveCount(3);
   await persona(page, "customer2"); await page.goto(orders[1]);

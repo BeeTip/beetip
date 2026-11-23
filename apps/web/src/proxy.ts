@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest) {
   const connected = path === "/account/listing-moderation"
     || path === "/account/order-cases"
     || path === "/" || ["/drink.svg", "/food.svg", "/bag.svg"].includes(path) || /^\/listings\/[^/]+$/.test(path) || path === "/account" || path === "/account/affiliation" || path === "/support" || path === "/login"
-    || /^\/(orders|chat)\/[^/]+$/.test(path) || path === "/chat" || path === "/account/orders" || path === "/account/listings" || path === "/account/offers" || path === "/account/notifications" || path === "/api/listings" || path.startsWith("/auth/") || path.startsWith("/api/identity/");
+    || /^\/(orders|chat)\/[^/]+$/.test(path) || path === "/chat" || path === "/account/orders" || path === "/account/listings" || path === "/account/notifications" || path === "/api/listings" || path.startsWith("/auth/") || path.startsWith("/api/identity/");
   if (!connected) return NextResponse.redirect(new URL("/account", request.url));
   let response = NextResponse.next({ request });
   if (identityConfigured()) {

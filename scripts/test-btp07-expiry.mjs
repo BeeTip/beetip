@@ -29,27 +29,25 @@ try {
   const cron = (await owner.query("select exists(select 1 from pg_extension where extname='pg_cron') installed")).rows[0].installed;
   console.log(`PASS fresh migrations and rollback SQL privilege/projection/batch assertions; real pg_cron ${cron ? "installed" : "UNAVAILABLE (schedule acceptance pending)"}`);
   const actors = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const actor = { id: randomUUID(), session: randomUUID() };
     await owner.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,clock_timestamp())", [actor.id, `btp07-${i}@example.invalid`]);
     await owner.query("insert into auth.sessions(id,user_id) values($1,$2)", [actor.session, actor.id]); actors.push(actor);
   }
-  const member = await connect();
-  await member.query("set role authenticated");
-  await member.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub: actors[1].id, session_id: actors[1].session, aal: "aal1", role: "authenticated" })]);
-  const listingOwner = await connect(); await listingOwner.query("set role authenticated");
-  await listingOwner.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub: actors[0].id, session_id: actors[0].session, aal: "aal1", role: "authenticated" })]);
+  async function session(actor) {
+    const client = await connect();
+    await client.query("set role authenticated");
+    await client.query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({ sub: actor.id, session_id: actor.session, aal: "aal1", role: "authenticated" })]);
+    return client;
+  }
+  const member = await session(actors[1]);
+  const anotherCustomer = await session(actors[2]);
   async function fixture(type = "request") {
     const listing = randomUUID();
     await owner.query(`insert into public.listings(id,owner_id,type,title,shop,category,area,destination,items,budget,fee,bound,negotiable,capacity,spending_capacity,start_at,end_at,cutoff_at,status)
       values($1,$2,$3,'Expiry test','Warung','Makanan','Alam Sutera','PRIVATE DESTINATION','[{"name":"Nasi","specification":"","quantity":1,"unitBudget":20000}]',20000,5000,5000,false,1,150000,now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`, [listing, actors[0].id, type]);
     const operation = randomUUID();
-    let id;
-    if (type === "trip") {
-      const offer = randomUUID();
-      await member.query("select public.save_offer($1,$2,$3,0,1,5000,'save')", [randomUUID(), offer, listing]);
-      id = (await listingOwner.query("select public.accept_order($1,$2,1,$3,1) id", [operation, listing, offer])).rows[0].id;
-    } else id = (await member.query("select public.accept_order($1,$2,1) id", [operation, listing])).rows[0].id;
+    const id = (await member.query("select public.place_order($1,$2,1) id", [operation, listing])).rows[0].id;
     return { id, listing, operation };
   }
   const due = id => owner.query("update public.reservations set expires_at=clock_timestamp()-interval '1 hour' where order_id=$1", [id]);
@@ -66,7 +64,7 @@ try {
   assert.equal((await member.query("select public.read_order($1) data", [delayed.id])).rows[0].data.state, "expired");
   assert.equal((await member.query("select public.browse_orders() data")).rows[0].data.find(row => row.id === delayed.id).state, "expired");
   await assert.rejects(owner.query("select private.btp07_lock_payable_order($1)", [delayed.id]), /Reservation expired/);
-  assert.equal((await member.query("select public.accept_order($1,$2,1) id", [delayed.operation, delayed.listing])).rows[0].id, delayed.id);
+  assert.equal((await member.query("select public.place_order($1,$2,1) id", [delayed.operation, delayed.listing])).rows[0].id, delayed.id);
   assert.equal(await expire(worker), 1);
   const released = (await owner.query("select released_at from public.reservations where order_id=$1", [delayed.id])).rows[0].released_at;
   assert.equal(await expire(worker), 0);
@@ -88,9 +86,7 @@ try {
 
   const fundedTrip = await fixture("trip");
   await owner.query("select private.btp07_preserve_verified_funding($1)", [fundedTrip.id]); await due(fundedTrip.id);
-  const nextOffer = randomUUID();
-  await member.query("select public.save_offer($1,$2,$3,0,1,5000,'save')", [randomUUID(), nextOffer, fundedTrip.listing]);
-  await assert.rejects(listingOwner.query("select public.accept_order($1,$2,1,$3,1)", [randomUUID(), fundedTrip.listing, nextOffer]), /capacity full/);
+  await assert.rejects(anotherCustomer.query("select public.place_order($1,$2,1)", [randomUUID(), fundedTrip.listing]), /capacity full/);
   console.log("PASS fresh acceptance counts verified reservations after their unpaid deadline");
 
   const expiryWins = await fixture(); await due(expiryWins.id);

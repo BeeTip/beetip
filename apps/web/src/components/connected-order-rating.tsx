@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Star } from "lucide-react";
 import { orderRatingCommandSchema, type OrderRating, type OrderRatingCommand } from "@beetip/validation";
 import { Button } from "./ui";
+import styles from "./connected-order.module.css";
 
 const endpoint = "/api/identity/order-ratings";
+const ratings = ["Sangat buruk", "Buruk", "Cukup", "Baik", "Sangat baik"];
 
 export function ConnectedOrderRating({ orderId, memberId }: { orderId: string; memberId: string }) {
   const heading = useId();
@@ -87,16 +90,15 @@ export function ConnectedOrderRating({ orderId, memberId }: { orderId: string; m
       {rating.feedback && <p>{rating.feedback}</p>}
     </> : <form className="stack" onSubmit={submit}>
       <p>Nilai dan masukan hanya terlihat oleh akunmu.</p>
-      <label className="field">Nilai layanan
-        <select required value={score} disabled={busy || uncertain} onChange={event => setScore(event.target.value)}>
-          <option value="">Pilih nilai</option>
-          <option value="1">1 · Sangat buruk</option>
-          <option value="2">2 · Buruk</option>
-          <option value="3">3 · Cukup</option>
-          <option value="4">4 · Baik</option>
-          <option value="5">5 · Sangat baik</option>
-        </select>
-      </label>
+      <fieldset className={styles.stars} disabled={busy || uncertain}>
+        <legend>Bagaimana pengalamanmu?</legend>
+        {ratings.map((label, index) => <label key={label} className={styles.star} data-filled={Number(score) > index}>
+          <Star size={23} fill={Number(score) > index ? "currentColor" : "none"} aria-hidden />
+          <input type="radio" name="score" value={index + 1} aria-label={`${index + 1} bintang · ${label}`} required
+            checked={Number(score) === index + 1} onChange={event => setScore(event.target.value)} />
+        </label>)}
+      </fieldset>
+      {score && <p>{ratings[Number(score) - 1]}</p>}
       <label className="field">Masukan pribadi (opsional)
         <textarea maxLength={500} value={feedback} disabled={busy || uncertain} onChange={event => setFeedback(event.target.value)} />
       </label>

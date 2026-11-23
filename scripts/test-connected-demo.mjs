@@ -25,13 +25,12 @@ assert(loopbackHttp.test(stack.API_URL) && stack.PUBLISHABLE_KEY && stack.SECRET
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const { createClient } = require("@supabase/supabase-js");
-const sharp = require("sharp");
 const auth = { persistSession: false, autoRefreshToken: false };
 const admin = createClient(stack.API_URL, stack.SECRET_KEY, { auth });
 const sql = new pg.Client({ connectionString: db.href, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
 const expect = playwrightExpect.configure({ timeout: 10000 });
 const run = randomUUID().slice(0, 8);
-const title = `Jastip uji ${run}`;
+
 const shop = "Toko Contoh";
 const item = "Nasi ayam contoh";
 const destination = `Lobi latihan ${run}`;
@@ -71,11 +70,12 @@ async function assertOrdinary(actors) {
   assert.deepEqual(result.rows, [], "Test accounts must remain outside the booth allowlist");
 }
 
-async function publish(page) {
+async function publish(page, title, kind) {
   await page.goto(`${origin}/`);
-  await page.getByRole("link", { name: "Buat listing" }).click();
+  await page.getByRole("link", { name: "Buat listing", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Buat listing", exact: true })).toBeVisible();
-  await page.getByRole("combobox", { name: "Jenis listing" }).selectOption("trip");
+  await expect(page.getByRole("link", { name: "Buat listing", exact: true })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Jenis listing" }).selectOption(kind);
   await page.getByLabel("Judul", { exact: true }).fill(title);
   await page.getByLabel("Tempat belanja").fill(shop);
   await page.getByLabel("Nama barang 1", { exact: true }).fill(item);
@@ -120,9 +120,9 @@ function observeChat({ page, id }) {
   return {
     hints,
     async open() {
-      await page.getByRole("link", { name: "Pesan pesanan", exact: true }).click();
+      await page.getByRole("main").getByRole("link", { name: "Chat", exact: true }).click();
       await page.waitForURL("**/chat/*");
-      await expect(page.getByText("Belum ada pesan.", { exact: false })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Mulai percakapan" })).toBeVisible();
       await expect.poll(() => joined, { message: `Realtime subscription for ${topic}` }).toBe(true);
       page.on("framenavigated", frame => { if (frame === page.mainFrame()) navigations++; });
     },
@@ -153,74 +153,98 @@ async function denyPrivateAccess(outsider, provider, orderId) {
 
 async function sendMessage(sender, recipient, wire, body) {
   const hintCount = wire.hints.length;
-  await sender.getByRole("textbox", { name: "Pesan", exact: true }).fill(body);
+  await sender.getByRole("textbox", { name: "Tulis pesan", exact: true }).fill(body);
   await sender.getByRole("button", { name: "Kirim pesan", exact: true }).click();
   await expect.poll(() => wire.hints.length, { message: "Recipient received a private Realtime refresh" }).toBeGreaterThan(hintCount);
-  const message = recipient.getByRole("list", { name: "Pesan tersimpan" }).getByRole("listitem").filter({ hasText: body });
-  await expect(message).toContainText("Lawan bicara");
+  const message = recipient.getByRole("list", { name: "Pesan", exact: true }).getByRole("listitem").filter({ hasText: body });
+  await expect(message).toBeVisible();
   for (const hint of wire.hints.slice(hintCount)) {
     assert.deepEqual(Object.keys(hint), ["id"]);
     assert.match(hint.id, /^[0-9a-f-]{36}$/);
   }
 }
 
-async function finishPurchase(provider, customer, outsider, orderPath) {
-  const purchase = provider.getByRole("region", { name: "Progres belanja" });
-  await purchase.getByRole("button", { name: "Tambah struk" }).click();
-  const png = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220">
-    <rect width="420" height="220" fill="white"/>
-    <g font-family="sans-serif" font-size="20" fill="black">
-      <text x="20" y="36">STRUK CONTOH BEE TIP</text>
-      <text x="20" y="80">${shop} - ${run}</text>
-      <text x="20" y="124">1 Nasi ayam contoh - Rp20.000</text>
-      <text x="20" y="168">TOTAL Rp20.000</text>
-    </g>
-  </svg>`)).png().toBuffer();
-  await purchase.getByLabel("Nama toko").fill(shop);
-  await purchase.getByLabel("Nomor struk").fill(run);
-  await purchase.getByLabel("Foto struk").setInputFiles({ name: "struk-contoh.png", mimeType: "image/png", buffer: png });
-  await purchase.getByLabel("Nama barang di struk").fill(item);
-  await purchase.getByLabel("Total baris sebelum diskon bersama (Rp)").fill("20000");
-  await purchase.getByRole("button", { name: "Simpan struk" }).click();
-  await expect(purchase.getByText("Struk tersimpan.", { exact: false })).toBeVisible();
-
-  const evidence = await purchase.getByRole("link", { name: "Unduh foto struk" }).getAttribute("href");
-  assert(evidence?.startsWith("/api/identity/"), "Expected private receipt endpoint");
-  const receipt = await provider.request.get(new URL(evidence, origin).href, { maxRedirects: 0 });
-  assert.equal(receipt.status(), 200);
-  assert.equal(receipt.headers()["content-type"], "application/octet-stream");
-  assert.match(receipt.headers()["cache-control"], /private, no-store/);
-  assert.equal((await sharp(await receipt.body()).metadata()).format, "png");
-  const blocked = await outsider.request.get(new URL(evidence, origin).href, { maxRedirects: 0 });
-  assert.equal(blocked.status(), 403, "An unrelated account could access receipt evidence");
-  await purchase.getByLabel("Baris yang akan dialokasikan").selectOption({ index: 1 });
-  await purchase.getByRole("combobox", { name: "Barang pesanan" }).selectOption({ index: 1 });
-  await purchase.getByRole("button", { name: "Simpan alokasi" }).click();
-  await expect(purchase.getByText(/Dibeli 1\/1/)).toBeVisible();
-  await purchase.getByRole("button", { name: "Selesaikan belanja" }).click();
-  await purchase.getByRole("button", { name: "Konfirmasi selesai" }).click();
-  await expect(purchase.getByText("Semua barang dibeli", { exact: true })).toBeVisible();
-  await customer.goto(`${origin}${orderPath}`);
-  const customerPurchase = customer.getByRole("region", { name: "Progres belanja" });
-  await expect(customerPurchase.getByText(/Dibeli 1\/1/)).toBeVisible();
-  await customerPurchase.getByText("Rincian struk dan diskon", { exact: true }).click();
-  await expect(customerPurchase.getByText(`${shop} (${run},`, { exact: false })).toBeVisible();
+async function finishPurchase(provider, customer, name) {
+  const purchase = page => page.getByRole("region", { name: "Progres belanja" });
+  await purchase(provider).getByRole("button", { name: `Catat ${name} dibeli` }).click();
+  await purchase(provider).getByLabel("Jumlah dibeli").fill("1");
+  await purchase(provider).getByLabel("Total harga (Rp)").fill("20000");
+  await purchase(provider).getByRole("button", { name: "Simpan barang dibeli" }).click();
+  await purchase(provider).getByRole("button", { name: "Selesaikan belanja" }).click();
 
   const handover = page => page.getByRole("region", { name: "Serah terima pesanan" });
   await handover(provider).getByRole("button", { name: "Mulai pengantaran" }).click();
   const codeInput = handover(provider).getByLabel("Kode serah terima", { exact: true });
   await expect(codeInput).toBeVisible();
-  await customer.getByRole("button", { name: "Perbarui status" }).click();
   await handover(customer).getByRole("checkbox", { name: "Saya sudah memeriksa jumlah dan kondisi barang" }).check();
   await handover(customer).getByRole("button", { name: "Buat kode serah terima" }).click();
   const code = handover(customer).getByText("Kode cadangan", { exact: false }).locator("strong");
   await expect(code).toHaveText(/\S+/);
   await codeInput.fill(await code.innerText());
   await handover(provider).getByRole("button", { name: "Konfirmasi serah terima" }).click();
-  await expect(handover(provider).getByText("Serah terima dikonfirmasi.")).toBeVisible();
-  await customer.getByRole("button", { name: "Perbarui status" }).click();
-  await expect(handover(customer).getByText("Serah terima dikonfirmasi.")).toBeVisible();
-  console.log("PASS provider uploaded and allocated private receipt, both participants saw confirmed handover");
+  await customer.waitForURL("**/orders/*?bagian=nilai");
+  await expect(customer.getByRole("heading", { name: "Penilaian pesanan", exact: true })).toBeVisible();
+  await customer.getByRole("radio", { name: /5 bintang/ }).check();
+  await customer.getByLabel("Masukan pribadi", { exact: false }).fill("Pesanan sampai dengan baik.");
+  await customer.getByRole("button", { name: "Kirim penilaian" }).click();
+  await expect(customer.getByText(/Penilaian terkirim/)).toBeVisible();
+}
+
+async function openOrder({ kind, owner, taker, title, pause = false }) {
+  const listing = await publish(owner.page, title, kind);
+  await taker.page.goto(`${origin}/`);
+  await taker.page.getByLabel("Cari listing").fill(title);
+  await taker.page.getByLabel("Cari listing").press("Enter");
+  const card = taker.page.getByRole("article").filter({ has: taker.page.getByRole("heading", { name: title, exact: true }) });
+  const detail = card.getByRole("link", { name: "Lihat detail" });
+  await expect(detail).toHaveAttribute("href", listing);
+  await detail.click();
+  await expect(taker.page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await expect(taker.page.getByText(destination, { exact: true })).toHaveCount(0);
+  const orderButton = taker.page.getByRole("button", { name: kind === "trip" ? "Pesan titipan" : "Ambil titipan", exact: true });
+  if (pause) await withIncidentPause(() => expectPausedWrite(taker.page, "/api/identity/orders", orderButton));
+  await orderButton.click();
+  await taker.page.waitForURL("**/orders/*");
+  const orderPath = new URL(taker.page.url()).pathname;
+  const ordersHref = kind === "trip" ? "/account/orders?sebagai=jastiper" : "/account/orders";
+  await owner.page.goto(`${origin}${ordersHref}`);
+  const order = owner.page.getByRole("link", { name: new RegExp(title) });
+  await expect(order).toHaveAttribute("href", orderPath);
+  await order.click();
+  for (const { page } of [owner, taker]) {
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    await expect(page.getByText(destination, { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Perbarui status" })).toHaveCount(0);
+  }
+  return orderPath;
+}
+
+async function checkout(provider, customer, pause = false) {
+  const payment = customer.getByRole("button", { name: "Simulasikan pembayaran", exact: true });
+  await expect(payment).toBeVisible();
+  await expect(provider.getByRole("button", { name: "Simulasikan pembayaran" })).toHaveCount(0);
+  if (pause) await withIncidentPause(() => expectPausedWrite(customer, "/api/identity/orders/demo-payment", payment));
+  await payment.click();
+  await expect(provider.getByRole("button", { name: `Catat ${item} dibeli` })).toBeVisible();
+  await expect(payment).toHaveCount(0);
+}
+
+async function replaceItem(provider, customer) {
+  const replacement = "Nasi ayam pengganti";
+  await provider.getByRole("link", { name: /Laporkan.*barang/i }).click();
+  await provider.getByLabel("Barang yang bermasalah").selectOption("0");
+  await provider.getByRole("radio", { name: "Ganti barang" }).check();
+  await provider.getByLabel("Nama barang pengganti").fill(replacement);
+  await provider.getByLabel("Harga per barang (Rp)").fill("30000");
+  await provider.getByLabel("Alasan perubahan").fill("Barang awal habis di toko.");
+  await provider.getByRole("button", { name: "Kirim ke pelanggan" }).click();
+  await customer.locator('a[href$="?bagian=barang"]').click();
+  await expect(customer.getByText(replacement, { exact: false }).first()).toBeVisible();
+  await customer.getByRole("button", { name: "Setujui perubahan" }).click();
+  await provider.getByRole("link", { name: "Detail pesanan" }).click();
+  await customer.getByRole("link", { name: "Detail pesanan" }).click();
+  await expect(provider.getByRole("button", { name: `Catat ${replacement} dibeli` })).toBeVisible();
+  return replacement;
 }
 
 async function withIncidentPause(check) {
@@ -254,86 +278,62 @@ try {
   await assertOrdinary([provider, customer, outsider]);
   console.log("PASS three confirmed ordinary accounts signed in at 390px");
 
-  const listing = await publish(provider.page);
-  await customer.page.goto(`${origin}/`);
-  await customer.page.getByLabel("Cari listing").fill(title);
-  await customer.page.getByRole("button", { name: "Terapkan filter" }).click();
-  const card = customer.page.getByRole("article").filter({ has: customer.page.getByRole("heading", { name: title, exact: true }) });
-  const detail = card.getByRole("link", { name: "Lihat detail" });
-  await expect(detail).toHaveAttribute("href", listing);
-  await detail.click();
-  await expect(customer.page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-  await expect(customer.page.getByText(destination, { exact: false })).toHaveCount(0);
-  await customer.page.getByRole("link", { name: "Lanjut ke penawaran" }).click();
-  await customer.page.getByRole("checkbox", { name: /Saya menyetujui rincian barang/ }).check();
-  await customer.page.getByRole("button", { name: "Kirim penawaran", exact: true }).click();
-  await expect(customer.page.getByText("Aktif", { exact: true })).toBeVisible();
-
-  await provider.page.getByRole("link", { name: "Listing saya", exact: true }).click();
-  await provider.page.getByRole("article").filter({ hasText: title }).getByRole("link", { name: "Tinjau penawaran" }).click();
-  await provider.page.getByRole("checkbox", { name: /Saya menyetujui rincian, ongkos, dan jadwal/ }).check();
-  const accept = provider.page.getByRole("button", { name: "Terima penawaran", exact: true });
-  await withIncidentPause(() => expectPausedWrite(provider.page, "/api/identity/orders", accept));
-  const acceptance = provider.page.waitForResponse(response =>
-    new URL(response.url()).pathname === "/api/identity/orders" && response.request().method() === "POST");
-  await provider.page.getByRole("button", { name: "Coba lagi penerimaan", exact: true }).click();
-  const accepted = await acceptance;
-  assert.equal(accepted.status(), 200, `Order acceptance failed: ${await accepted.text()}`);
-  await provider.page.getByRole("link", { name: "Lihat pesanan", exact: true }).click();
-  await provider.page.waitForURL("**/orders/*");
-  const orderPath = new URL(provider.page.url()).pathname;
-  assert.match(orderPath, /^\/orders\/[0-9a-f-]{36}$/);
+  const title = `Jastip uji ${run}`;
+  const orderPath = await openOrder({ kind: "trip", owner: provider, taker: customer, title, pause: true });
   const orderId = orderPath.split("/").at(-1);
-  await customer.page.goto(`${origin}/account/orders`);
-  const customerOrder = customer.page.getByRole("article").filter({ hasText: title })
-    .getByRole("link", { name: "Lihat pesanan", exact: true });
-  await expect(customerOrder).toHaveAttribute("href", orderPath);
-  await customerOrder.click();
-  for (const { page } of [provider, customer]) {
-    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-    await expect(page.getByText(`Pesanan ${orderId}`, { exact: true })).toBeVisible();
-    await expect(page.getByText(`Tujuan: ${destination}`, { exact: true })).toBeVisible();
-  }
-  console.log("PASS UI published listing, sent and accepted offer, and opened the order for both participants");
+  const retired = await customer.context.request.get(`${origin}/account/offers?listing=${orderId}`);
+  assert.match(await retired.text(), /Halaman tidak ditemukan/);
+  const retiredApi = await customer.context.request.get(`${origin}/api/identity/offers`);
+  assert.match(await retiredApi.text(), /Halaman tidak ditemukan/);
+  await provider.page.getByRole("link", { name: "Notifikasi" }).click();
+  await expect(provider.page.getByRole("heading", { name: "Notifikasi", exact: true })).toBeVisible();
+  await provider.page.getByRole("button", { name: /^Pesanan Pesanan baru dibuat/ }).click();
+  await provider.page.waitForURL(`**${orderPath}`);
+  console.log("PASS customer ordered from a published trip; provider found it under Saya Ambil");
 
   await denyPrivateAccess(outsider, provider, orderId);
   const providerWire = observeChat(provider);
   const customerWire = observeChat(customer);
   await Promise.all([providerWire.open(), customerWire.open()]);
+  await expect(provider.page.getByRole("heading", { name: "Penguji customer", exact: true })).toBeVisible();
+  await expect(customer.page.getByRole("heading", { name: "Penguji provider", exact: true })).toBeVisible();
   await sendMessage(customer.page, provider.page, providerWire, `Tolong pisahkan sambal ${run}`);
   await sendMessage(provider.page, customer.page, customerWire, `Sambal saya pisahkan ${run}`);
   providerWire.assertNoNavigation();
   customerWire.assertNoNavigation();
-  console.log("PASS private Realtime delivered chat in both directions without reload and denied the unrelated account");
+  await provider.page.getByRole("link", { name: "Kembali ke daftar chat" }).click();
+  await expect(provider.page.getByRole("link", { name: /Penguji customer/ })).toHaveAttribute("href", `/chat/${orderId}`);
+  await provider.page.getByRole("link", { name: /Penguji customer/ }).click();
+  console.log("PASS named inbox and private two-way Realtime chat without reload");
 
   for (const { page } of [provider, customer]) {
-    await page.getByRole("link", { name: "Kembali ke pesanan" }).click();
+    await page.getByRole("link", { name: "Lihat pesanan" }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
   }
-  const payment = page => page.getByRole("button", { name: "Simulasikan pembayaran", exact: true });
-  const orderView = await customer.context.request.get(`${origin}/api/identity/orders?id=${orderId}`, { maxRedirects: 0 });
-  assert.equal(orderView.status(), 200);
-  const { order } = await orderView.json();
-  await expect(payment(provider.page)).toHaveCount(0);
-  await expect(payment(customer.page), `Ordinary customer has no demo payment button (state=${order.state}, canSimulatePayment=${order.canSimulatePayment})`).toBeVisible();
-  await expect(customer.page.getByText("Menunggu pembayaran demo", { exact: true })).toBeVisible();
-  await withIncidentPause(async () => {
-    await expectPausedWrite(customer.page, "/api/identity/orders/demo-payment", payment(customer.page));
-    for (const participant of [provider, customer]) {
-      const read = await participant.context.request.get(`${origin}/api/identity/orders?id=${orderId}`, { maxRedirects: 0 });
-      assert.equal(read.status(), 200);
-      assert.equal((await read.json()).order.state, order.state);
-    }
-  });
-  console.log("PASS incident pause blocked new acceptance and checkout while preserving participant reads");
-  await payment(customer.page).click();
-  await expect(customer.page.getByText("Siap belanja demo", { exact: true })).toBeVisible();
-  await expect(payment(customer.page)).toHaveCount(0);
-  await provider.page.getByRole("button", { name: "Perbarui status" }).click();
-  await expect(provider.page.getByText("Siap belanja demo", { exact: true })).toBeVisible();
-  console.log("PASS ordinary customer simulated payment in the UI and both participants saw purchase readiness");
+  await checkout(provider.page, customer.page, true);
+  const replacement = await replaceItem(provider.page, customer.page);
+  await finishPurchase(provider.page, customer.page, replacement);
+  console.log("PASS trip checkout, higher-priced replacement, progress, handover, and rating");
 
-  await finishPurchase(provider.page, customer.page, outsider.page, orderPath);
+  const requestTitle = `Titip uji ${run}`;
+  await openOrder({ kind: "request", owner: customer, taker: provider, title: requestTitle });
+  await customer.page.goto(`${origin}/account/listings`);
+  await expect(customer.page.getByRole("article").filter({ hasText: requestTitle }).getByText("Sudah diambil")).toBeVisible();
+  await customer.page.getByRole("navigation", { name: "Navigasi seluler" }).getByRole("link", { name: "Pesanan" }).click();
+  await customer.page.getByRole("link", { name: new RegExp(requestTitle) }).click();
+  await checkout(provider.page, customer.page);
+  await finishPurchase(provider.page, customer.page, item);
+  console.log("PASS provider took a published request; customer completed checkout through rating");
+
+  await openOrder({ kind: "request", owner: customer, taker: provider, title: `Batal uji ${run}` });
+  await expect(customer.page.getByLabel("Alasan pembatalan")).toHaveCount(0);
+  await customer.page.getByRole("link", { name: "Ajukan pembatalan" }).click();
+  await customer.page.getByLabel("Alasan pembatalan").fill("Saya sudah tidak membutuhkan titipan ini.");
+  await customer.page.getByRole("button", { name: "Ajukan pembatalan" }).click();
+  await expect(provider.page.getByRole("link", { name: "Lihat pembatalan" })).toBeVisible();
+  await expect(customer.page).toHaveURL(/\?bagian=batal$/);
+  console.log("PASS cancellation is submitted on its own screen and reflected in the other session");
+
   await customer.page.goto(`${origin}/account`);
   await customer.page.getByRole("link", { name: "Permintaan data pribadi" }).click();
   await customer.page.getByLabel("Jenis permintaan").selectOption("deletion");

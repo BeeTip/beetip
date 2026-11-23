@@ -35,7 +35,9 @@ it("shows members the account actions they can use", async () => {
 
   expect(page).toContain("Halo, Nadia");
   expect(page).toContain('href="/account/orders"');
-  expect(page).toContain('href="/listings/new"');
+  expect(page).toContain('href="/account/listings"');
+  expect(page).not.toContain('href="/account/notifications"');
+  expect(page).not.toContain('href="/account/offers"');
   expect(page).not.toContain("persetujuan keanggotaan");
   expect(page).not.toContain('href="/account/listing-moderation"');
   expect(page).not.toContain('href="/account/order-cases"');
@@ -77,7 +79,7 @@ it("offers a retry on the same order or chat when the service is unavailable", a
 
   expect(order).toContain("Pesanan belum dapat dimuat");
   expect(order).toContain(`href="/orders/${id}">Coba lagi</a>`);
-  expect(chat).toContain("Pesan pesanan belum dapat dimuat");
+  expect(chat).toContain("Chat belum dapat dimuat");
   expect(chat).toContain(`href="/chat/${id}">Coba lagi</a>`);
   for (const page of [order, chat]) expect(page).toContain('href="/">Jelajahi titipan</a>');
 });

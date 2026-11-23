@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 const rupiah = z.number().int().min(0).max(150000);
-export const connectedShoppingItems = z.array(z.object({
+export const connectedShoppingItem = z.object({
   name: z.string().trim().min(1).max(100),
   specification: z.string().trim().max(200),
   quantity: z.number().int().min(1).max(50),
   unitBudget: rupiah.min(1000),
-}).strict()).min(1).max(20);
+}).strict();
+export const connectedShoppingItems = z.array(connectedShoppingItem).min(1).max(20);
 
 export const connectedListingSchema = z.object({
   type: z.enum(["request", "trip"]),
@@ -28,7 +29,7 @@ export const connectedListingSchema = z.object({
 }).strict().superRefine((value, context) => {
   const budget = value.items.reduce((sum, item) => sum + item.quantity * item.unitBudget, 0);
   if (budget > 150000 || budget > value.spendingCapacity) context.addIssue({ code: "custom", path: ["items"], message: "Batas belanja Rp150.000 dan kapasitas belanja harus dipenuhi." });
-  if ((!value.negotiable && value.bound !== value.fee) || (value.negotiable && (value.type === "request" ? value.bound < value.fee : value.bound > value.fee))) context.addIssue({ code: "custom", path: ["bound"], message: "Batas negosiasi tidak sesuai ongkos jasa." });
+  if (value.negotiable || value.bound !== value.fee) context.addIssue({ code: "custom", path: ["fee"], message: "Tentukan ongkos jasa tetap." });
   if (value.type === "request" && value.capacity !== 1) context.addIssue({ code: "custom", path: ["capacity"], message: "Permintaan dibelikan memiliki satu pembeli." });
   if (Date.parse(value.cutoff) > Date.parse(value.start) || Date.parse(value.end) <= Date.parse(value.start)) context.addIssue({ code: "custom", path: ["start"], message: "Penutupan harus sebelum pengantaran, dan akhir setelah awal." });
 });
@@ -46,8 +47,8 @@ export const boardQuerySchema = z.object({
 }).strict().refine(value => Boolean(value.before) === Boolean(value.beforeId));
 
 export type ConnectedListingInput = z.infer<typeof connectedListingSchema>;
-export type PublicListing = Omit<ConnectedListingInput, "destination" | "status"> & { id: string; version: number; created_at: string; budget: number; status: ConnectedListingInput["status"] | "removed" };
-export type OwnListing = PublicListing & { destination: string; moderated: boolean };
+export type PublicListing = Omit<ConnectedListingInput, "destination" | "status" | "bound" | "negotiable"> & { id: string; version: number; created_at: string; budget: number; status: ConnectedListingInput["status"] | "removed" };
+export type OwnListing = PublicListing & { destination: string; moderated: boolean; bound: number; negotiable: boolean };
 
 export function wibInput(value: string) { return new Date(value).toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }).slice(0, 16).replace(" ", "T"); }
 export function wibTimestamp(value: string) { return new Date(`${value}:00+07:00`).toISOString(); }

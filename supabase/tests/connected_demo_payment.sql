@@ -22,8 +22,8 @@ grant select,insert on demo_order,pending_demo_order to authenticated;
 
 set local role authenticated;
 select pg_temp.demo_actor(2);
-insert into demo_order select public.accept_order('34000000-0000-4000-8000-000000000001','33000000-0000-4000-8000-000000000001',1);
-insert into pending_demo_order select public.accept_order('34000000-0000-4000-8000-000000000002','33000000-0000-4000-8000-000000000002',1);
+insert into demo_order select public.place_order('34000000-0000-4000-8000-000000000001','33000000-0000-4000-8000-000000000001',1);
+insert into pending_demo_order select public.place_order('34000000-0000-4000-8000-000000000002','33000000-0000-4000-8000-000000000002',1);
 do $$
 declare v_order uuid := (select id from demo_order); v_data jsonb;
 begin
@@ -70,12 +70,12 @@ begin
     null;
   end;
   begin
-    perform public.accept_order('34000000-0000-4000-8000-000000000003','33000000-0000-4000-8000-000000000003',1);
+    perform public.place_order('34000000-0000-4000-8000-000000000003','33000000-0000-4000-8000-000000000003',1);
     raise exception 'Incident pause allowed a new acceptance';
   exception when sqlstate 'PT503' then
     if sqlerrm <> 'Connected demo writes paused' then raise; end if;
   end;
-  if public.accept_order('34000000-0000-4000-8000-000000000001','33000000-0000-4000-8000-000000000001',1) is distinct from v_paid then
+  if public.place_order('34000000-0000-4000-8000-000000000001','33000000-0000-4000-8000-000000000001',1) is distinct from v_paid then
     raise exception 'Incident pause prevented acceptance receipt replay';
   end if;
   perform pg_temp.demo_actor(1);
@@ -110,7 +110,7 @@ set local role authenticated;
 select pg_temp.demo_actor(1);
 select public.confirm_booth_payment((select id from pending_demo_order));
 select pg_temp.demo_actor(2);
-select public.accept_order('34000000-0000-4000-8000-000000000003','33000000-0000-4000-8000-000000000003',1);
+select public.place_order('34000000-0000-4000-8000-000000000003','33000000-0000-4000-8000-000000000003',1);
 reset role;
 
 do $$

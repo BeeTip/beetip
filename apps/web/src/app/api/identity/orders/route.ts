@@ -9,9 +9,18 @@ export async function POST(request: Request) {
     const { client, user } = await protectedClient();
     if (request.headers.get("X-Beetip-Member") !== user.id) throw new Error("PERMISSION");
     const input = parsed.data;
-    const { data, error } = await client.rpc("accept_order", { p_operation_id: input.operationId, p_listing_id: input.listingId, p_listing_version: input.listingVersion, p_offer_id: input.offerId, p_offer_version: input.offerVersion });
-    if (error?.message === "CONFLICT: Booth accounts can only order with another booth account") {
-      return reply({ ok: false, code: "CONFLICT", message: "Akun demo hanya dapat membuat pesanan dengan akun demo lainnya." }, 409);
+    const { data, error } = await client.rpc("place_order", { p_operation_id: input.operationId, p_listing_id: input.listingId, p_listing_version: input.listingVersion });
+    if (error?.message === "CONFLICT: Customer or spending capacity full") {
+      return reply({ ok: false, code: "CONFLICT", message: "Kuota titipan untuk listing ini sudah penuh." }, 409);
+    }
+    if (error?.message === "CONFLICT: Active order already exists") {
+      return reply({ ok: false, code: "CONFLICT", message: "Kamu sudah punya pesanan aktif dari listing ini. Buka menu Pesanan untuk melanjutkan." }, 409);
+    }
+    if (error?.message === "CONFLICT: Confirm current listing terms") {
+      return reply({ ok: false, code: "CONFLICT", message: "Rincian listing baru saja berubah. Baca rincian terbaru sebelum melanjutkan." }, 409);
+    }
+    if (error?.message === "CONFLICT: Listing closed" || error?.message === "CONFLICT: Listing expired") {
+      return reply({ ok: false, code: "CONFLICT", message: "Listing ini sudah ditutup." }, 409);
     }
     if (error) return commandFailure(error);
     return reply({ ok: true, orderId: data });

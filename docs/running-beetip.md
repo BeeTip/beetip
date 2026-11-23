@@ -2,15 +2,15 @@
 
 Use connected BeeTip with two separate confirmed accounts to demonstrate the marketplace and realtime chat. The browser-local demo is also available for a single-device rehearsal.
 
-## Hosted booth walkthrough
+## Connected booth walkthrough
 
 1. Open [BeeTip](https://beetip-campus.vercel.app) in two separate browser profiles and sign in as Nadia Demo and Rizky Demo. The booth laptop's Windows account keeps the credentials in `%LOCALAPPDATA%\BeeTip\booth-credentials.json`. Keep the two sessions open so visitors can start with a listing. Use an inbox you control if showing **Daftar** or **Lupa kata sandi**. The booth accounts use synthetic addresses and are provisioned with confirmed email.
-2. As Nadia, open **Buat listing**, choose **Minta dibelikan**, and publish a fixed-fee request. Prefix the title with `[DEMO]`. Enter a future WIB cutoff and delivery window, a shopping budget, a fee, and a sample campus destination.
-3. As Rizky, open the published request, select **Lanjut ke penawaran**, check the agreement, and choose **Ambil permintaan harga tetap**. For a shopping trip or a negotiable request, submit an offer from the other session and accept it as the listing owner from **Tinjau penawaran**.
-4. Open **Pesanan saya** from both accounts. New demo orders start at **Menunggu pembayaran demo** with a 24-hour reservation. As Nadia, check the total and select **Simulasikan pembayaran**. The order advances to **Siap belanja demo** without a bank transfer or an approval step. As Rizky, select **Perbarui status** to see the update immediately. Open **Pesan pesanan**, send a message in each direction, and reload to verify it was saved.
-5. As Rizky, open **Progres belanja**, add a sample JPEG or PNG receipt with a fresh receipt reference, allocate the items, and select **Selesaikan belanja**. You can reuse the sample image on another booth listing. Start delivery. As Nadia, confirm the goods and generate a handover code. Enter the code in Rizky's session and verify **Diterima** on both sides.
+2. As Nadia, open **Buat Listing** and publish a **Butuh titip** listing. Use a future WIB cutoff, delivery window, shopping budget, service fee, and sample destination.
+3. As Rizky, open the listing and select **Ambil titipan**. Nadia finds it under **Pesanan** → **Titipan Saya**. Rizky finds it under **Saya Ambil**. For a **Jasa titip** listing, the customer starts the same flow with **Pesan titipan**.
+4. As Nadia, select **Simulasikan pembayaran**. Rizky can start recording purchases when the order updates automatically. Open **Chat** and exchange a message in both directions.
+5. As Rizky, record purchased items, complete shopping, and select **Mulai pengantaran**. Nadia checks the items and shows her handover code. Rizky enters the code to confirm delivery. Nadia then lands on the rating screen.
 
-Every new connected order uses simulated checkout. Only its customer can confirm it. Retries keep one confirmation and create zero funding or transfer records. Use sample data and receipts. Support and notifications retain their normal account permissions.
+Every new connected order uses simulated checkout. Only its customer can confirm it. Retries keep one confirmation and create zero funding or transfer records. Use sample data.
 
 To prepare another pair, register or provision two confirmed synthetic accounts and verify both can sign in. Keep any shared booth credentials in the operator's private storage.
 
@@ -81,16 +81,14 @@ Set `$stack` in the terminal running the test. The test creates a synthetic acco
 Use separate browser profiles for two confirmed synthetic accounts. Use dedicated synthetic accounts for customer, provider and operator actions. Start with the anonymous smoke test before adding fixtures so a failure can be traced to configuration or migrations.
 
 1. Browse `/` without signing in. The public board must exclude private destination and owner fields. An empty board should explain that there are no listings and keep filters and creation discoverable.
-2. Sign in as the requester, publish a future request with its budget, service fee, WIB cutoff and delivery window, and review it under **Listing saya**. Optional affiliation must not block ordinary confirmed accounts.
-3. As the other account, open the listing and propose an offer. As the requester, review the current version under **Penawaran saya** and accept it. Changes to terms require fresh consent; an unavailable slot must produce an actionable error.
-4. Open **Pesanan saya** in both accounts. Both must see the same immutable terms and reservation deadline. Open the order link in a signed-out profile, then sign in as the counterpart and confirm that the same order opens. Repeat as an unrelated account and confirm access is denied. The counterpart receives an in-app notification with the order link.
-5. Open **Pesan pesanan** in both accounts. Each message should appear in the other account without a refresh. Reload to verify history. Disconnect one account, send from the other and reconnect to recover missed messages. Follow [private-chat acceptance](connected-chat.md) for response-loss retry, revoked access and logout checks.
-6. Open **Hubungi bantuan** as a member, then claim the case from an MFA-enabled support account. Reply, resolve, and reopen it. Use a separate lead account to rehearse reassignment. [Private support walkthrough](connected-support.md).
-7. As the customer, select **Simulasikan pembayaran**. The order moves to **Siap belanja demo** immediately. The provider can refresh status to see the change. An unused reservation can still [expire](connected-expiry.md) and retains its read-only chat history.
-8. As the provider, open **Perubahan pesanan** and propose a substitution or increased shopping budget. As the customer, compare the original and proposed terms, then approve the exact proposal. The approved terms apply when the provider records the purchase.
-9. Once the order shows **Siap belanja**, open **Progres belanja** as the provider. Add a synthetic receipt, allocate quantities to the order and verify gross, discount and net in both accounts. For a shared trip, open the sibling order and allocate the remaining quantities. Finish shopping after marking any missing items and providing a reason. [Purchase progress walkthrough and receipt Storage configuration](connected-purchases.md).
-10. As the provider, start delivery for the completed purchase. As the customer, inspect the goods and generate a handover code. In the provider session, scan the QR or enter the backup code within 60 seconds. Refresh both sessions and confirm the order shows delivery confirmed. [Connected handover walkthrough and device checks](connected-handover.md).
-11. After handover, submit a private rating from each participant and check that the other participant cannot see it. Use a separate order for cancellation or a dispute under **Pembatalan dan sengketa**. Attach a sample photo to a dispute and rehearse an assigned reviewer proposing a resolution and a second reviewer deciding it.
+2. Publish **Butuh titip** from the customer account and select **Ambil titipan** from the provider account. Also publish **Jasa titip** from the provider account and select **Pesan titipan** as the customer.
+3. Open **Pesanan** → **Titipan Saya** as the customer and **Pesanan** → **Saya Ambil** as the provider. Check the order link from a signed-out profile and confirm it resumes after sign-in. Check that an unrelated account is denied. Use the top-bar bell to find the new order notification.
+4. Open **Chat** from the navigation or order detail. Both participants should see the other participant's name. Exchange messages without reloading. Disconnect one account, send from the other, then reconnect to recover the missed messages. Use the [private-chat acceptance guide](connected-chat.md) for retry and logout checks.
+5. As the customer, select **Simulasikan pembayaran**. Keep the order open in the provider session and confirm that shopping controls become available automatically. An unpaid reservation can still [expire](connected-expiry.md).
+6. As the provider, use **Laporkan masalah barang** for one unpurchased item and propose a replacement with a higher unit price or remove the item. As the customer, review the new total on the separate screen and choose whether to approve the change.
+7. As the provider, record the quantities and prices under **Progres belanja** and select **Selesaikan belanja**. Check purchased counts in the customer session as they update. Start delivery.
+8. As the customer, inspect the goods and generate a handover code. As the provider, scan the QR or enter the code. The customer opens the rating screen automatically once handover is confirmed. The rating and optional feedback are private. Use the [connected handover guide](connected-handover.md) for device checks.
+9. Try cancellation on a separate order using **Ajukan pembatalan**. Use **Akun** → **Akun dan bantuan** for general support. Follow the [private support walkthrough](connected-support.md) for support staff actions.
 
 ## UX acceptance for each slice
 
@@ -114,7 +112,7 @@ Keep the familiar marketplace sequence: browse, understand terms, confirm once, 
 
 For a usability rehearsal, ask a tester on their own phone to find an order, explain its status and the amount due, and advance it without coaching. Repeat with a failed or interrupted action. Record where they hesitate, what they believe happened, and whether they can recover. For handover, try both camera scanning and manual code entry on Android and iOS. Browser emulation covers layout and keyboard behavior. Record physical-device and uncoached results separately.
 
-For order history, use an account with at least 21 orders. Open **Pesanan saya**, choose **Muat lebih banyak**, then use **Coba lagi** after a failed load to check that BeeTip returns to the same page. Check that **Jelajahi titipan** takes the user back to the marketplace.
+For order history, use an account with at least 21 orders. Open **Pesanan**, choose a role, then select **Muat lebih banyak**, then use **Coba lagi** after a failed load to check that BeeTip returns to the same page. Check that **Jelajahi titipan** takes the user back to the marketplace.
 
 ## Repeat validation
 
@@ -130,7 +128,7 @@ rtk pnpm audit --prod --audit-level high
 rtk pnpm test:e2e
 ```
 
-The demo browser suite builds and runs its own production server. CI checks that connected production fails closed without project credentials. On both connected builds, `rtk proxy node scripts/check-connected-build.mjs` verifies that the compiled simulated checkout handler is present and that retired payment paths and their subpaths are absent. For the complete connected demo, build and start the app with the disposable stack, set `BEETIP_TEST_LOCAL_STACK` to the stack directory and `BEETIP_TEST_URL` to the matching app origin, then run `rtk proxy node scripts/test-connected-demo.mjs`. The harness uses separate signed-in sessions for publishing, offering, checkout, realtime chat, purchase, and handover. For affiliation uploads, run the [private evidence rehearsal](private-evidence.md#verification-and-operating-gates).
+The demo browser suite builds and runs its own production server. CI checks that connected production fails closed without project credentials. On both connected builds, `rtk proxy node scripts/check-connected-build.mjs` verifies that the compiled simulated checkout handler is present and that retired payment paths and their subpaths are absent. For the complete connected demo, build and start the app with the disposable stack, set `BEETIP_TEST_LOCAL_STACK` to the stack directory and `BEETIP_TEST_URL` to the matching app origin, then run `rtk proxy node scripts/test-connected-demo.mjs`. The harness uses separate signed-in sessions for publishing, direct ordering, checkout, realtime chat, purchase, handover, and rating. For affiliation uploads, run the [private evidence rehearsal](private-evidence.md#verification-and-operating-gates).
 
 The same rehearsal provisions 50 confirmed synthetic members and runs three bursts of 20 simultaneous chat sends across 10 active orders. It requires a chat acknowledgment p95 of at most 2 seconds, checks all 60 messages in order through the authenticated history API, and verifies their durable in-app notifications. Loopback timing measures the connected application and database on the runner. Hosted load and physical camera checks have separate acceptance criteria.
 

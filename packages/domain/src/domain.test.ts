@@ -18,6 +18,21 @@ function requestJourney() {
 }
 
 describe("marketplace acceptance", () => {
+  it("creates direct requests and trip orders at the published fee without adding an offer", () => {
+    const h = setup();
+    const request = h.state.listings.find(listing => listing.id === "request-coffee")!;
+    const requestId = h.must("provider", { type: "takeRequest", listingId: request.id });
+    expect(h.state.orders.find(order => order.id === requestId)).toMatchObject({ customerId: "customer", providerId: "provider", terms: { fee: request.fee } });
+    expect(h.run("customer2", { type: "takeRequest", listingId: request.id })).toMatchObject({ code: "CONFLICT" });
+
+    const trip = h.state.listings.find(listing => listing.id === "trip-kfc")!;
+    const command = { type: "orderTrip" as const, listingId: trip.id, destination: "Lobby", items: [{ name: "Ayam", specification: "", quantity: 1, unitBudget: 20000 }] };
+    const tripId = h.must("customer", command);
+    expect(h.state.orders.find(order => order.id === tripId)).toMatchObject({ customerId: "customer", providerId: trip.ownerId,
+      terms: { fee: trip.fee, destination: "Lobby", items: command.items }, budget: 20000 });
+    expect(h.run("customer", command)).toMatchObject({ code: "CONFLICT" });
+    expect(h.state.offers).toHaveLength(0);
+  });
   it("requires verified members and keeps addresses and offers private", () => {
     const h = setup();
     expect(h.run("unverified", { type: "message", orderId: "BTP-001", text: "hello" })).toMatchObject({ ok: false, code: "PERMISSION" });

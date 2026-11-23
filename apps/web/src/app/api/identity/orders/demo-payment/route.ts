@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     if (request.headers.get("X-Beetip-Member") !== user.id) throw new Error("PERMISSION");
     const { error } = await client.rpc("confirm_booth_payment", { p_order: parsed.data.orderId });
     if (error?.message === "CONFLICT: Reservation expired or unavailable") {
-      return reply({ ok: false, code: "CONFLICT", message: "Reservasi sudah berakhir. Perbarui status pesanan." }, 409);
+      return reply({ ok: false, code: "CONFLICT", message: "Waktu pembayaran sudah habis. Buka Pesanan untuk melihat status terakhir." }, 409);
     }
     return error ? commandFailure(error) : reply({ ok: true });
   } catch (error) { return boundaryFailure(error); }

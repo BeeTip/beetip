@@ -44,7 +44,8 @@ select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),gen_random
 select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),gen_random_uuid(),0,jsonb_set(pg_temp.payload(),'{items,0,quantity}','50'))$q$,'VALIDATION:');
 select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),gen_random_uuid(),0,jsonb_set(pg_temp.payload(),'{start}',to_jsonb(now()-interval '1 day')))$q$,'VALIDATION:');
 select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),gen_random_uuid(),0,pg_temp.payload()||'{"items":null}')$q$,'VALIDATION:');
-select pg_temp.check(public.save_listing(gen_random_uuid(),'40000000-0000-4000-8000-000000000001',1,pg_temp.payload()||'{"type":"trip","capacity":3,"negotiable":true,"bound":4000}') is not null,'Owner changes trip terms');
+select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),gen_random_uuid(),0,pg_temp.payload()||'{"negotiable":true,"bound":6000}')$q$,'Listing fees must be fixed');
+select pg_temp.check(public.save_listing(gen_random_uuid(),'40000000-0000-4000-8000-000000000001',1,pg_temp.payload()||'{"type":"trip","capacity":3}') is not null,'Owner changes trip schedule and capacity');
 select pg_temp.denied($q$select public.save_listing(gen_random_uuid(),'40000000-0000-4000-8000-000000000001',1,pg_temp.payload())$q$,'CONFLICT:');
 select pg_temp.actor(2);
 select pg_temp.check((select count(*)=0 from public.listings),'Unrelated session cannot read base rows');

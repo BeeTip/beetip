@@ -21,6 +21,7 @@ async function connect(actor) {
 }
 const send = (client, order, id = randomUUID(), body = "Halo") => client.query("select public.btp08_send($1,$2,$3) result", [order, id, body]).then(r => r.rows[0].result);
 const history = (client, order, before = null, after = null) => client.query("select public.btp08_history($1,$2,$3) result", [order, before, after]).then(r => r.rows[0].result);
+const inbox = (client, order = null) => client.query("select public.browse_order_chats($1) result", [order]).then(r => r.rows[0].result);
 const denied = (promise, pattern = /PERMISSION:/) => assert.rejects(promise, pattern);
 try {
   await admin.connect();
@@ -29,26 +30,31 @@ try {
   const target = new URL(url); target.pathname = `/${name}`; database = target.href;
   const owner = await connect();
   await owner.query(readFileSync(new URL("../supabase/tests/local_platform.sql", import.meta.url), "utf8"));
-  for (const file of readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter(file => file.endsWith(".sql")).sort()) {
+  const migrations = readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter(file => file.endsWith(".sql")).sort();
+  const directOrderMigration = "20261123000100_direct_orders.sql";
+  async function apply(file) {
     await owner.query(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8"));
   }
-  checks.push("fresh ordered migration chain with transaction-aware Realtime stand-ins");
+  for (const file of migrations.filter(file => file < directOrderMigration)) await apply(file);
   for (const file of ["connected_listings.sql", "versioned_offers.sql", "atomic_acceptance.sql", "notification_inbox.sql"]) {
     await owner.query(readFileSync(new URL(`../supabase/tests/${file}`, import.meta.url), "utf8"));
   }
-  checks.push("existing listing, offer, acceptance and notification SQL regressions");
+  checks.push("listing, offer, acceptance and notification SQL regressions at the pre-retirement boundary");
+  for (const file of migrations.filter(file => file >= directOrderMigration)) await apply(file);
+  checks.push("fresh ordered migration chain with transaction-aware Realtime stand-ins");
   const actors = [];
   for (let i = 0; i < 3; i++) {
     const actor = { id: randomUUID(), session: randomUUID() };
     await owner.query("insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())", [actor.id, `btp08-${i}@example.invalid`]);
     await owner.query("insert into auth.sessions(id,user_id) values($1,$2)", [actor.session, actor.id]);
+    await owner.query("update public.members set display_name=$2 where id=$1", [actor.id, `Penguji ${i}`]);
     actors.push(actor);
   }
   const [a, b, stranger] = await Promise.all(actors.map(connect));
   const listing = randomUUID();
   await owner.query(`insert into public.listings(id,owner_id,type,title,shop,category,area,destination,items,budget,fee,bound,negotiable,capacity,spending_capacity,start_at,end_at,cutoff_at,status)
     values($1,$2,'request','Chat test','Warung','Makanan','Alam Sutera','Private','[{"name":"Nasi","specification":"","quantity":1,"unitBudget":20000}]',20000,5000,5000,false,1,150000,now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`, [listing, actors[0].id]);
-  const order = (await b.query("select public.accept_order($1,$2,1,null,null) id", [randomUUID(), listing])).rows[0].id;
+  const order = (await b.query("select public.place_order($1,$2,1) id", [randomUUID(), listing])).rows[0].id;
   const conversation = (await owner.query("select conversation_id from public.orders where id=$1", [order])).rows[0].conversation_id;
   const a2 = await connect(actors[0]);
   async function waiting(client) {
@@ -60,10 +66,17 @@ try {
     assert.fail("Expected a real PostgreSQL lock wait");
   }
   await denied(history(stranger, order)); await denied(send(stranger, order));
+  await denied(inbox(stranger, order));
+  assert.deepEqual(await inbox(stranger), []);
+  assert.equal((await inbox(a, order))[0].partnerName, "Penguji 1");
+  assert.equal((await inbox(b, order))[0].partnerName, "Penguji 0");
+  assert.equal((await inbox(a))[0].title, "Chat test");
+  assert.equal((await inbox(a))[0].preview, null);
+  await denied(a.query("select public.browse_order_chats(null,now(),null)"), /VALIDATION:/);
   await denied(history(a, randomUUID()));
   assert.equal((await stranger.query("select * from public.messages where conversation_id=$1", [conversation])).rowCount, 0);
   await denied(a.query("insert into public.messages(conversation_id,sequence,sender_id,body) values($1,99,$2,'bad')", [conversation, actors[0].id]), /permission denied/);
-  for (const signature of ["public.btp08_send(uuid,uuid,text)", "public.btp08_history(uuid,bigint,bigint)", "public.btp08_read(uuid,bigint)"]) {
+  for (const signature of ["public.btp08_send(uuid,uuid,text)", "public.btp08_history(uuid,bigint,bigint)", "public.btp08_read(uuid,bigint)", "public.browse_order_chats(uuid,timestamptz,uuid)"]) {
     assert.equal((await owner.query("select has_function_privilege('anon',$1,'execute') allowed", [signature])).rows[0].allowed, false);
   }
   checks.push("unrelated, nonexistent, raw writes and anonymous RPC access denied");
@@ -78,6 +91,10 @@ try {
   const second = await secondPromise;
   assert.equal(first.sequence, 1); assert.equal(second.sequence, 2);
   assert.deepEqual((await history(a2, order, null, 0)).messages.map(row => row.sequence), [1, 2]);
+  assert.equal((await inbox(a))[0].preview, "Pesan kedua");
+  assert.equal((await inbox(a))[0].unread, 1);
+  assert.equal((await inbox(b))[0].unread, 1);
+  checks.push("chat inbox shows the authenticated participant the counterpart name, title, preview and received-only unread count");
   checks.push("later sender blocks behind uncommitted sequence; pre-commit catch-up and hints cannot skip late commits");
   await a.query("begin");
   const duplicateId = randomUUID();
@@ -118,6 +135,7 @@ try {
   assert.equal((await history(a, order)).readSequence, 100);
   const unread = (await owner.query("select count(*)::int n from public.messages where conversation_id=$1 and sender_id<>$2 and sequence>100", [conversation, actors[0].id])).rows[0].n;
   assert.equal((await history(a, order)).unread, unread);
+  assert.equal((await inbox(a))[0].unread, unread);
   await denied(a.query("select public.btp08_read($1,99999)", [order]), /VALIDATION:/);
   checks.push("latest/older and bounded ascending catch-up cover 129 messages; concurrent read cursor monotonic, bounded and received-only unread");
   for (let i = 0; i < 10; i++) await send(a, order);
@@ -132,9 +150,24 @@ try {
   checks.push("atomic per-account minute/hour quotas; exact committed retry bypasses quota");
   const notification = (await owner.query("select * from public.notifications where event_id=$1", [first.id])).rows;
   assert.equal(notification.length, 1); assert.equal(notification[0].recipient_id, actors[1].id);
+  const itemIssue = (await owner.query("insert into public.notifications(event_id,recipient_id,event_type,target_id) values(gen_random_uuid(),$1,'amendment_action',$2) returning id", [actors[1].id, order])).rows[0].id;
+  const offer = randomUUID();
+  await owner.query("insert into public.offers(id,listing_id,author_id,owner_id,version,listing_version,fee,status) values($1,$2,$3,$4,1,1,5000,'active')", [offer, listing, actors[1].id, actors[0].id]);
+  const historical = (await owner.query("insert into public.notifications(event_id,recipient_id,event_type,target_id) values(gen_random_uuid(),$1,'offer_received',$2) returning id", [actors[0].id, offer])).rows[0].id;
+  assert.equal((await b.query("select public.notification_target($1) target", [notification[0].id])).rows[0].target, `/chat/${order}`);
+  assert.equal((await b.query("select public.notification_target($1) target", [itemIssue])).rows[0].target, `/orders/${order}?bagian=barang`);
+  await denied(a.query("select public.notification_target($1)", [historical]));
+  assert.equal((await a.query("select * from public.notifications where id=$1", [historical])).rowCount, 0);
+  assert.equal((await owner.query("select * from public.notifications where id=$1", [historical])).rowCount, 1);
+  const currentInbox = (await a.query("select public.notification_inbox() result")).rows[0].result;
+  assert(currentInbox.items.every(item => item.id !== historical));
+  assert.equal(currentInbox.unread, (await a.query("select count(*)::int n from public.notifications where read_at is null")).rows[0].n);
+  checks.push("legacy offer notifications are retained privately and excluded from inbox/unread; chat and item issues open their dedicated screens");
   assert.equal((await owner.query("select count(*)::int n from private.btp08_email_sources where notification_id=$1", [notification[0].id])).rows[0].n, 0);
   await owner.query("update public.conversation_members set revoked_at=clock_timestamp() where conversation_id=$1 and member_id=$2", [conversation, actors[1].id]);
   await denied(history(b, order)); await denied(send(b, order, randomUUID(), "Revoked"));
+  await denied(inbox(b, order));
+  assert.deepEqual(await inbox(b), []);
   await denied(b.query("select public.notification_target($1)", [notification[0].id]));
   assert.equal((await b.query("select * from public.messages where conversation_id=$1", [conversation])).rowCount, 0);
   await owner.query("update public.conversation_members set revoked_at=null where conversation_id=$1", [conversation]);

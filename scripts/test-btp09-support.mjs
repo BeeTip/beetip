@@ -97,7 +97,7 @@ try {
   await owner.query(`insert into public.listings(id,owner_id,type,title,shop,category,area,destination,items,budget,fee,bound,negotiable,capacity,spending_capacity,start_at,end_at,cutoff_at,status)
     values($1,$2,'request','Support order','Warung','Makanan','Alam Sutera','Private','[{"name":"Nasi","specification":"","quantity":1,"unitBudget":20000}]',20000,5000,5000,false,1,150000,
     now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`, [listing, requester.id]);
-  const order = await value(counterparty.client, "select public.accept_order($1,$2,1,null,null) result", [randomUUID(), listing]);
+  const order = await value(counterparty.client, "select public.place_order($1,$2,1) result", [randomUUID(), listing]);
   await value(counterparty.client, "select public.btp08_send($1,$2,'Order-private content') result", [order, randomUUID()]);
   const orderConversation = await value(owner, "select conversation_id result from public.orders where id=$1", [order]);
   await owner.query("update public.members set status='pending' where id=$1", [requester.id]);

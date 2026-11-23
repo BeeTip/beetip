@@ -16,6 +16,7 @@ it.each([
   `/account/funding?order=${id}`,
   `/account/transfers/?order=${id}`,
   `/account/reconciliation?order=${id}`,
+  `/account/offers?listing=${id}`,
   "/account/../account/funding",
   "/\\external.example/account",
 ])("does not expose an inaccessible destination %s", async target => {
@@ -28,9 +29,11 @@ it.each([
 
 it.each([
   `/orders/${id}`,
+  `/orders/${id}?bagian=barang`,
+  `/chat/${id}`,
   `/account/order-cases?order=${id}`,
   `/support?case=${id}`,
-  `/account/offers?listing=${id}`,
+  "/account/listings",
   "/account/affiliation",
 ])("preserves the authorized destination %s", async target => {
   rpc.mockResolvedValueOnce({ data: target });

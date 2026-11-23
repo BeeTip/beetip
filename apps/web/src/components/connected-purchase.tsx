@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { Check, CircleAlert, ShoppingBag } from "lucide-react";
 import type { PurchaseCommand, PurchaseView } from "@beetip/validation";
 import { connectedOrderState } from "./connected-order-state";
 import { ConnectedHandover } from "./connected-handover";
 import { Button } from "./ui";
+import styles from "./connected-order.module.css";
 
 const endpoint = "/api/identity/purchases";
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -84,17 +86,41 @@ function AllocationForm({ items, receipt, save, disabled }: {
   </form>;
 }
 
-export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, closed, onChange }: {
-  orderId: string; memberId: string; refreshKey: number; orderState: string; closed: boolean; onChange: () => void;
+function DemoItemForm({ item, disabled, save }: {
+  item: PurchaseView["items"][number]; disabled: boolean; save: (quantity: number, total: number) => void;
+}) {
+  const remaining = item.quantity - item.purchased;
+  const [quantity, setQuantity] = useState(remaining);
+  return <form className="stack" onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    save(quantity, Number(data.get("total")));
+  }}>
+    <fieldset className="stack" disabled={disabled}>
+      <div className="form-grid">
+        <label className="field">Jumlah dibeli<input name="quantity" type="number" inputMode="numeric" value={quantity || ""} min={1} max={remaining} required
+          onChange={event => setQuantity(Number(event.target.value))} /></label>
+        <label className="field">Total harga (Rp)<input key={quantity} name="total" type="number" inputMode="numeric" defaultValue={quantity * item.unitBudget}
+          min={1} max={quantity * item.unitBudget} required /></label>
+      </div>
+      <Button type="submit" disabled={disabled}>{disabled ? "Menyimpan..." : "Simpan barang dibeli"}</Button>
+    </fieldset>
+  </form>;
+}
+
+export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, closed, demo = false, itemIssueHref, onChange }: {
+  orderId: string; memberId: string; refreshKey: number; orderState: string; closed: boolean; demo?: boolean; itemIssueHref?: string; onChange: () => void;
 }) {
   const [view, setView] = useState<PurchaseView>();
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [pending, setPending] = useState<Submission>();
   const [panel, setPanel] = useState<"receipt" | "allocate" | "finish">();
   const [receiptId, setReceiptId] = useState("");
+  const [itemIndex, setItemIndex] = useState<number>();
   const [attempt, setAttempt] = useState(0);
   const inFlight = useRef(false);
 
@@ -104,8 +130,8 @@ export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, c
     void fetch(`${endpoint}?id=${encodeURIComponent(orderId)}`, { cache: "no-store", signal }).then(async response => {
       const data = await response.json();
       if (!response.ok || data.memberId !== memberId || data.orderId !== orderId || !data.purchase) throw new Error(data.message);
-      if (!controller.signal.aborted) { setView(data.purchase); setLoadError(""); }
-    }).catch(() => { if (!controller.signal.aborted) setLoadError("Progres belanja belum dapat dimuat."); });
+      if (!controller.signal.aborted) { setView(data.purchase); setLoadError(""); setRefreshing(false); }
+    }).catch(() => { if (!controller.signal.aborted) { setLoadError("Progres belanja belum dapat dimuat."); setRefreshing(false); } });
     return () => controller.abort();
   }, [orderId, memberId, refreshKey, attempt]);
 
@@ -117,22 +143,31 @@ export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, c
     setError("");
     setNotice("");
     const headers = { "X-Beetip-Member": memberId };
-    const { command, image } = submission;
+    const { image } = submission;
+    let command = submission.command;
     try {
       if (image && command.action === "receipt" && !command.payload.imageHash) {
         const response = await fetch(evidenceUrl(orderId, command.operationId), { method: "PUT", headers: { ...headers, "Content-Type": image.type }, body: image, signal: AbortSignal.timeout(15000) });
         const data = await response.json();
         if (response.status < 500 && !response.ok) { setPending(undefined); setError(data.message ?? "Periksa foto struk."); return; }
         if (!response.ok || typeof data.imageHash !== "string") throw new Error();
-        command.payload.imageHash = data.imageHash;
+        command = { ...command, payload: { ...command.payload, imageHash: data.imageHash } };
+        setPending({ command, image });
       }
       const response = await fetch(endpoint, { method: "POST", headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify(command), signal: AbortSignal.timeout(15000) });
       const data = await response.json();
-      if (response.status < 500 && !response.ok) { setPending(undefined); setError(data.message ?? "Periksa data belanja."); return; }
+      if (response.status < 500 && !response.ok) {
+        setPending(undefined); setError(data.message ?? "Periksa data belanja.");
+        if (response.status === 409) onChange();
+        return;
+      }
       if (!response.ok || data.ok !== true || typeof data.resultId !== "string") throw new Error();
       setPending(undefined);
-      setNotice({ receipt: "Struk tersimpan. Pilih struk ini untuk mengalokasikan barang.", allocate: "Alokasi tersimpan.", finish: "Progres akhir tersimpan." }[command.action]);
+      setNotice({ receipt: "Struk tersimpan. Pilih struk ini untuk mengalokasikan barang.", allocate: "Alokasi tersimpan.", finish: "Belanja selesai.", demo_item: "Barang dibeli telah dicatat." }[command.action]);
+      if (command.action === "demo_item") setItemIndex(undefined);
+      setRefreshing(true);
+      setAttempt(value => value + 1);
       if (command.action === "receipt") setReceiptId(data.resultId);
       setPanel(command.action === "receipt" ? "allocate" : undefined);
       onChange();
@@ -145,18 +180,36 @@ export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, c
   if (!view) return <section aria-label="Progres belanja"><p role="status">Memuat progres belanja...</p></section>;
   const complete = Boolean(view.state && view.state !== "purchasing");
   const remaining = view.items.filter(item => item.purchased < item.quantity);
+  const purchased = view.items.reduce((total, item) => total + item.purchased, 0);
+  const quantity = view.items.reduce((total, item) => total + item.quantity, 0);
   const receipt = view.receipts.find(row => row.id === receiptId);
-  const locked = Boolean(pending || busy);
+  const locked = Boolean(pending || busy || refreshing || loadError);
   const base = () => ({ orderId, version: view.version, operationId: crypto.randomUUID() });
-  return <><section className="stack" aria-label="Progres belanja">
-    <h2>Progres belanja</h2>
-    {view.customerName && <p>Pesanan untuk {view.customerName}</p>}
+  const canRecord = view.provider && view.ready && !complete && !closed;
+  return <>
+    {!closed && (["delivering", "delivery_confirmed"].includes(orderState) || view.provider && ["purchased", "purchase_partial"].includes(orderState)) &&
+      <ConnectedHandover key={orderState === "delivery_confirmed" ? "confirmed" : "pending"}
+        orderId={orderId} memberId={memberId} orderState={orderState} provider={view.provider} onChange={onChange} />}
+    <section className="panel stack" aria-label="Progres belanja">
+    <div className={styles.headingRow}><ShoppingBag size={21} aria-hidden /><h2>Progres belanja</h2></div>
     {loadError && <p role="alert">{loadError} <Button variant="secondary" onClick={() => setAttempt(attempt + 1)}>Muat ulang progres</Button></p>}
-    <p>{view.state ? connectedOrderState(view.state) : closed ? "Belanja tidak dapat dilanjutkan." : view.ready ? "Siap dibelanjakan" : "Menunggu dana terverifikasi atau keputusan perubahan."}</p>
-    <ul>{view.items.map(item => <li key={item.index}>{item.name}{item.specification && ` (${item.specification})`}. Dibeli {item.purchased}/{item.quantity}{item.unavailable > 0 && `, tidak tersedia ${item.unavailable}`}.</li>)}</ul>
+    <p>{view.state ? connectedOrderState(view.state) : closed ? "Belanja dijeda sementara." : view.ready ? "Siap dibelanjakan" : "Belanja belum bisa dimulai."}</p>
+    {quantity > 0 && <progress className={styles.progress} aria-label="Jumlah barang dibeli" value={purchased} max={quantity} />}
+    <ul className={styles.progressList}>{view.items.map(item => <li className={styles.progressItem} data-purchased={item.purchased === item.quantity} key={item.index}>
+      <div><strong>{item.name}</strong><span className={styles.progressCount}>{item.purchased === item.quantity && <Check size={14} aria-hidden />} {item.purchased}/{item.quantity} dibeli</span></div>
+      {item.specification && <p>{item.specification}</p>}
+      {item.unavailable > 0 && <p>{item.unavailable} tidak tersedia</p>}
+      {demo && canRecord && item.purchased < item.quantity && <>
+        <button className={`button ${itemIndex === item.index ? "button-secondary" : "button-primary"} ${styles.markItem}`} type="button" aria-expanded={itemIndex === item.index} disabled={locked}
+          onClick={() => setItemIndex(itemIndex === item.index ? undefined : item.index)}>{itemIndex === item.index ? "Tutup formulir" : `Catat ${item.name} dibeli`}</button>
+        {itemIndex === item.index && <DemoItemForm item={item} disabled={locked} save={(count, total) => void send({ command: {
+          ...base(), action: "demo_item", payload: { item: item.index, quantity: count, total },
+        } })} />}
+      </>}
+    </li>)}</ul>
     {view.note && <p>Alasan barang tidak tersedia: {view.note}</p>}
     <p>Belanja tercatat {money(view.spent)} dari batas {money(view.budget)}.</p>
-    {view.allocations.length > 0 && <details>
+    {!demo && view.allocations.length > 0 && <details>
       <summary>Rincian struk dan diskon</summary>
       <p>Diskon bersama dibagi menurut nilai baris struk. Untuk baris yang dibagi, bagian diskon mengikuti nilai yang dialokasikan. Selisih pembulatan rupiah dibawa ke bagian berikutnya.</p>
       <ul>{view.allocations.map(row => <li key={row.id} style={{ overflowWrap: "anywhere" }}>
@@ -167,7 +220,10 @@ export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, c
     {error && <p role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {pending && <Button type="button" disabled={busy} onClick={() => void send(pending)}>{busy ? "Menyimpan..." : "Kirim ulang tindakan"}</Button>}
-    {view.provider && view.ready && !complete && !closed && <>
+    {demo && canRecord && remaining.length === 0 && <Button type="button" disabled={locked}
+      onClick={() => void send({ command: { ...base(), action: "finish", payload: { unavailable: [], note: "" } } })}>Selesaikan belanja</Button>}
+    {demo && canRecord && remaining.length > 0 && itemIssueHref && <Link className="button button-secondary" href={itemIssueHref}><CircleAlert size={17} aria-hidden />Laporkan masalah barang</Link>}
+    {!demo && canRecord && <>
       <div className="actions">
         {remaining.length > 0 && <>
           <Button type="button" variant="secondary" aria-expanded={panel === "receipt"} disabled={locked} onClick={() => setPanel(panel === "receipt" ? undefined : "receipt")}>Tambah struk</Button>
@@ -206,8 +262,5 @@ export function ConnectedPurchase({ orderId, memberId, refreshKey, orderState, c
       </li>)}</ul>
     </nav>}
   </section>
-    {(["delivering", "delivery_confirmed"].includes(orderState) || view.provider && ["purchased", "purchase_partial"].includes(orderState)) &&
-      <ConnectedHandover key={orderState === "delivery_confirmed" ? "confirmed" : "pending"}
-        orderId={orderId} memberId={memberId} orderState={orderState} provider={view.provider} onChange={onChange} />}
   </>;
 }

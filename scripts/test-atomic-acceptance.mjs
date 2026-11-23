@@ -20,8 +20,9 @@ async function connect(actor) {
   return client;
 }
 async function denied(promise, match = /CONFLICT:/) { await assert.rejects(promise, match); }
-const accept = (client, command) => client.query("select public.accept_order($1,$2,$3,$4,$5) id", [command.operation, command.listing, command.version ?? 1, command.offer ?? null, command.offerVersion ?? (command.offer ? 1 : null)]).then(result => result.rows[0].id);
-const command = (listing, offer) => ({ operation: randomUUID(), listing, offer });
+const accept = (client, command) => client.query("select public.place_order($1,$2,$3) id", [command.operation, command.listing, command.version ?? 1]).then(result => result.rows[0].id);
+const command = listing => ({ operation: randomUUID(), listing });
+const sqlTest = file => readFileSync(new URL(`../supabase/tests/${file}`, import.meta.url), "utf8");
 
 async function checkDemoUpgrade(owner, migration) {
   const seller = randomUUID(), buyer = randomUUID(), session = randomUUID(), account = randomUUID();
@@ -65,21 +66,25 @@ try {
   await owner.query(readFileSync(new URL("../supabase/tests/local_platform.sql", import.meta.url), "utf8"));
   for (const file of readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter(file => file.endsWith(".sql")).sort()) {
     const migration = readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8");
+    if (file === "20261123000100_direct_orders.sql") {
+      await owner.query(sqlTest("versioned_offers.sql"));
+      await owner.query(sqlTest("notification_inbox.sql"));
+    }
     if (file === "20261121004000_connected_demo_only.sql") await checkDemoUpgrade(owner, migration);
     else await owner.query(migration);
   }
   checks.push("all repository migrations apply to fresh PostgreSQL with local platform stubs");
   assert.equal((await owner.query(`select count(*)::int n from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relname in ('orders','order_terms','reservations') and c.relrowsecurity`)).rows[0].n, 3);
-  for (const signature of ["public.accept_order(uuid,uuid,integer,uuid,integer)", "private.accept_order(uuid,uuid,integer,uuid,integer)", "public.read_order(uuid)", "public.browse_orders(timestamp with time zone,uuid)"]) {
+  for (const signature of ["public.place_order(uuid,uuid,integer)", "private.place_order(uuid,uuid,integer)", "public.read_order(uuid)", "public.browse_orders(timestamp with time zone,uuid)"]) {
     assert.equal((await owner.query("select has_function_privilege('anon',$1,'execute') allowed", [signature])).rows[0].allowed, false);
   }
-  checks.push("new public tables enforce RLS and acceptance/order RPCs deny anon execution");
-  for (const file of ["connected_listings.sql", "versioned_offers.sql", "atomic_acceptance.sql", "notification_inbox.sql", "connected_demo_payment.sql"]) {
-    const path = new URL(`../supabase/tests/${file}`, import.meta.url);
-    await owner.query(readFileSync(path, "utf8"));
+  for (const signature of ["public.accept_order(uuid,uuid,integer,uuid,integer)", "public.save_offer(uuid,uuid,uuid,integer,integer,integer,text)"]) {
+    assert.equal((await owner.query("select has_function_privilege('authenticated',$1,'execute') allowed", [signature])).rows[0].allowed, false);
   }
-  checks.push("rollback-only listing, offer, acceptance, notification, demo checkout and incident pause suites");
+  checks.push("new public tables enforce RLS and acceptance/order RPCs deny anon execution");
+  for (const file of ["connected_listings.sql", "atomic_acceptance.sql", "connected_demo_payment.sql"]) await owner.query(sqlTest(file));
+  checks.push("rollback-only historical offer and notification suites, plus current listing, direct order, demo checkout and incident pause suites");
   const actors = [];
   for (let i = 0; i < 5; i++) {
     const actor = { id: randomUUID(), session: randomUUID() };
@@ -99,15 +104,10 @@ try {
   await owner.query("update public.staff_roles set revoked_at=clock_timestamp() where member_id=$1", [actors[0].id]);
   assert.equal((await a.query("select * from public.conversations where id=$1", [support])).rowCount, 0);
   checks.push("support conversation access still requires live scoped staff grant and verified MFA");
-  async function listing({ type = "request", negotiable = false, capacity = 1, spending = 150000 } = {}) {
+  async function listing({ type = "request", capacity = 1, spending = 150000 } = {}) {
     const id = randomUUID();
     await owner.query(`insert into public.listings(id,owner_id,type,title,shop,category,area,destination,items,budget,fee,bound,negotiable,capacity,spending_capacity,start_at,end_at,cutoff_at,status)
-      values($1,$2,$3,'Atomic test','Warung','Makanan','Alam Sutera','PRIVATE DESTINATION','[{"name":"Nasi","specification":"","quantity":1,"unitBudget":20000}]',20000,5000,5000,$4,$5,$6,now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`, [id, actors[0].id, type, negotiable, capacity, spending]);
-    return id;
-  }
-  async function offer(listing, client = b) {
-    const id = randomUUID();
-    await client.query("select public.save_offer($1,$2,$3,0,1,5000,'save')", [randomUUID(), id, listing]);
+      values($1,$2,$3,'Atomic test','Warung','Makanan','Alam Sutera','PRIVATE DESTINATION','[{"name":"Nasi","specification":"","quantity":1,"unitBudget":20000}]',20000,5000,5000,false,$4,$5,now()+interval '1 day',now()+interval '25 hours',now()+interval '23 hours','active')`, [id, actors[0].id, type, capacity, spending]);
     return id;
   }
   async function waiting(client) {
@@ -183,13 +183,11 @@ try {
   checks.push("pause waits for an in-flight write, blocks a queued acceptance at commit, and allows the original retry after resume");
 
   async function raceCapacity(options, expected) {
-    const id = await listing({ type: "trip", negotiable: true, ...options });
-    const offers = await Promise.all([offer(id, b), offer(id, c)]);
-    const a2 = await connect(actors[0]);
-    await a.query("begin");
-    await accept(a, command(id, offers[0]));
-    const pending = accept(a2, command(id, offers[1])).then(value => ({ value }), error => ({ error }));
-    await waiting(a2); await a.query("commit");
+    const id = await listing({ type: "trip", ...options });
+    await b.query("begin");
+    await accept(b, command(id));
+    const pending = accept(c, command(id)).then(value => ({ value }), error => ({ error }));
+    await waiting(c); await b.query("commit");
     const result = await pending;
     if (expected === 1) assert.match(result.error?.message ?? "", /CONFLICT:/);
     else assert(result.value);
@@ -198,42 +196,37 @@ try {
   }
   await raceCapacity({ capacity: 1, spending: 150000 }, 1);
   const trip = await raceCapacity({ capacity: 3, spending: 40000 }, 2);
-  const thirdOffer = await offer(trip, d);
-  await denied(accept(a, command(trip, thirdOffer)));
+  await denied(accept(d, command(trip)));
   await raceCapacity({ capacity: 3, spending: 30000 }, 1);
   await denied(owner.query("update public.listings set capacity=1 where id=$1", [trip]));
   checks.push("real lock-wait final-slot and spending races; two distinct trip orders succeed; third customer cannot exceed spending; capacity edits preserve reservations");
 
-  const requested = await listing({ negotiable: true });
-  const [requestOffer, otherOffer] = await Promise.all([offer(requested, b), offer(requested, c)]);
-  await denied(accept(c, command(requested, requestOffer)), /PERMISSION:/);
-  const requestOwner = await connect(actors[0]);
-  await a.query("begin"); await accept(a, command(requested, requestOffer));
-  const losingRequest = accept(requestOwner, command(requested, otherOffer)).then(value => ({ value }), error => ({ error }));
-  await waiting(requestOwner); await a.query("commit");
+  const requested = await listing();
+  await denied(accept(a, command(requested)), /PERMISSION:/);
+  await b.query("begin"); const claimed = await accept(b, command(requested));
+  const losingRequest = accept(c, command(requested)).then(value => ({ value }), error => ({ error }));
+  await waiting(c); await b.query("commit");
   assert.match((await losingRequest).error?.message ?? "", /CONFLICT:/);
-  assert.equal((await owner.query("select status from public.offers where id=$1", [requestOffer])).rows[0].status, "accepted");
-  await denied(b.query("select public.save_offer($1,$2,$3,1,1,5000,'withdraw')", [randomUUID(), requestOffer, requested]));
-  checks.push("only owner approves negotiated offers; concurrent offers on one request have one winner and accepted offers cannot be withdrawn");
+  assert.equal((await owner.query("select provider_id from public.orders where id=$1", [claimed])).rows[0].provider_id, actors[1].id);
+  assert.equal((await owner.query("select status from public.listings where id=$1", [requested])).rows[0].status, "closed");
+  checks.push("owners cannot claim their own listing; concurrent claims on one request have a single winner and close the public listing");
 
-  const expiredTrip = await listing({ type: "trip", negotiable: true });
-  const expiredOffer = await offer(expiredTrip, b);
-  const expiredOrder = await accept(a, command(expiredTrip, expiredOffer));
+  const expiredTrip = await listing({ type: "trip" });
+  const expiredOrder = await accept(b, command(expiredTrip));
   await owner.query("update public.reservations set expires_at=clock_timestamp()-interval '1 second' where order_id=$1", [expiredOrder]);
-  const freshOffer = await offer(expiredTrip, c);
-  await accept(a, command(expiredTrip, freshOffer));
+  await accept(c, command(expiredTrip));
   assert.equal((await owner.query("select count(*)::int n from public.orders where trip_id=$1", [expiredTrip])).rows[0].n, 2);
   checks.push("expired unpaid trip reservations release capacity without deleting accepted snapshots or orders");
 
   for (const change of ["status='paused'", "version=version+1,start_at=start_at+interval '1 hour',end_at=end_at+interval '1 hour'", "cutoff_at=clock_timestamp()-interval '1 second'"]) {
-    const id = await listing({ negotiable: true }); const proposed = await offer(id);
+    const id = await listing();
     await owner.query("begin");
     await owner.query(`update public.listings set ${change} where id=$1`, [id]);
-    const pending = accept(a, command(id, proposed)).then(value => ({ value }), error => ({ error }));
+    const pending = accept(b, command(id)).then(value => ({ value }), error => ({ error }));
     // The administrative connection holds the row lock, so use a separate observer.
     const observer = await connect();
     const deadline = Date.now() + 5000;
-    while (!(await observer.query("select 1 from pg_stat_activity where pid=$1 and wait_event_type='Lock'", [a.processID])).rowCount) {
+    while (!(await observer.query("select 1 from pg_stat_activity where pid=$1 and wait_event_type='Lock'", [b.processID])).rowCount) {
       assert(Date.now() < deadline, "Acceptance must wait on listing change");
       await new Promise(resolve => setTimeout(resolve, 10));
     }

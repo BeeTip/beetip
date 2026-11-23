@@ -9,7 +9,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   if (!identityConfigured()) return <AccountUnavailable />;
   const member = await currentMember();
   if (!member) redirect("/login?form=signup&next=%2Flistings%2Fnew");
-  if (member.status === "suspended") return <section className="panel"><h1>Akses akun dibatasi</h1><Link href="/support">Hubungi bantuan</Link></section>;
+  if (member.status === "suspended") return <section className="panel stack"><h1>Akses akun dibatasi</h1><Link className="button button-secondary" href="/account">Buka akun</Link></section>;
   const { edit } = await searchParams;
   return <PrivateListings key={member.id} memberId={member.id}><ConnectedListingForm key={edit ?? "new"} memberId={member.id} editId={edit} /></PrivateListings>;
 }

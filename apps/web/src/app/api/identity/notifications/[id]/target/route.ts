@@ -2,7 +2,7 @@ import { notificationCommandSchema, orderQuerySchema } from "@beetip/validation"
 import { boundaryFailure, reply } from "../../../../../../server/identity/http";
 import { commandFailure, protectedClient } from "../../../../../../server/identity/protected";
 
-const accountTargets = new Set(["/account", "/account/affiliation", "/account/notifications", "/account/offers", "/account/order-cases", "/support"]);
+const accountTargets = new Set(["/", "/account", "/account/affiliation", "/account/listings", "/account/notifications", "/account/order-cases", "/support"]);
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {

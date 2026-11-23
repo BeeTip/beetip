@@ -164,8 +164,12 @@ try {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin);
+    const searchResponse = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === "/api/listings" && url.searchParams.get("search") === title && response.ok();
+    });
     await page.getByLabel("Cari listing", { exact: true }).fill(title);
-    await page.getByRole("button", { name: "Terapkan filter" }).click();
+    await searchResponse;
     await expect(page.getByRole("link", { name: "Lihat detail", exact: true })).toHaveCount(20);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Board overflow at ${width}`);
     await page.goto(`${origin}/listings/${id}`);
@@ -173,7 +177,7 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Detail overflow at ${width}`);
   }
   await owner.page.goto(`${origin}/listings/new?edit=${id}`);
-  await expect(owner.page.getByLabel("Alamat tepat (privat)")).toHaveValue(listing.destination);
+  await expect(owner.page.getByLabel("Alamat tujuan")).toHaveValue(listing.destination);
   assert(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Form mobile overflow");
   mkdirSync("test-results/btp04", { recursive: true });
   await owner.page.screenshot({ path: "test-results/btp04/edit-mobile.png", fullPage: true });
@@ -181,7 +185,7 @@ try {
   await logout.goto(`${origin}/account`);
   await logout.getByRole("button", { name: "Keluar", exact: true }).click();
   await expect(owner.page.getByRole("heading", { name: "Sesi akun berubah" })).toBeVisible();
-  await expect(owner.page.getByLabel("Alamat tepat (privat)")).toHaveCount(0);
+  await expect(owner.page.getByLabel("Alamat tujuan")).toHaveCount(0);
   assert.deepEqual(errors, []);
   checks.push("390/768/1440 board/detail, mobile form, cross-tab logout clears private edit UI, no public client errors");
   console.log(JSON.stringify({ result: "PASS", checks, setup: "Temporary confirmed test identities only; no email or payment acceptance claim" }));
