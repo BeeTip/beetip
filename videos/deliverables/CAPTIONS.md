@@ -11,11 +11,11 @@ Post in this order so the grid reads left to right: Reel 1 first, then the carou
   Jastip komunitas BINUS Alam Sutera
   AEON · KFC · Indomaret · kopi, boba, apa aja
   Link app 👇
-- Link: https://beetip-campus.vercel.app
+- Link: https://beetip-campus.vercel.app (Instagram web cannot edit the bio link; add it from the mobile app)
 
 ## Post 1 · Reel · `beetip-reel-1-launch.mp4`
 
-Cover frame: 19.0s ("Boba sampai kelas.") or 1.2s ("Craving boba? Kelas 5 menit lagi.")
+Cover: `beetip-reel-1-cover.jpg` (frame at 2.9s)
 
 Craving boba tapi kelas 5 menit lagi? AEON aja 25 menit. 😮‍💨
 
@@ -23,7 +23,7 @@ Tenang, pasti ada anak BINUS yang lagi jalan ke sana. Titip aja lewat BeeTip: ca
 
 Boba sampai kelas, kamu tinggal duduk manis. 🧋
 
-Link di bio.
+Cek app-nya: beetip-campus.vercel.app
 
 #BeeTip #jastip #jastipbinus #BINUS #BINUSAlamSutera #AlamSutera #anakkampus #mahasiswa #AEONMallBSD #boba
 
@@ -37,13 +37,13 @@ Cara titip di BeeTip, 3 langkah doang 👇
 
 Lagi jalan juga? Buka jasa titip, bawa titipan temen, dapet cuan. 🐝
 
-Save dulu biar nggak lupa. Link di bio.
+Save dulu biar nggak lupa. Cek app-nya: beetip-campus.vercel.app
 
 #BeeTip #jastip #jastipbinus #BINUSAlamSutera #carajastip #anakkampus #mahasiswa
 
 ## Post 3 · Reel · `beetip-reel-2-provider.mp4`
 
-Cover frame: 0.8s ("Udah mau ke AEON?") or 9.5s (Rp30.000)
+Cover: `beetip-reel-2-cover.jpg` (frame at 2.2s)
 
 Udah mau ke AEON? Sekalian bawa titipan. 🛍️
 
@@ -51,7 +51,7 @@ Buka jasa titip di BeeTip, terima sampai 3 titipan per trip. Ongkos jasa tiap ti
 
 Contoh: 3 titipan × Rp10.000 = Rp30.000 dari sekali jalan.
 
-Buka jasa titip, link di bio.
+Buka jasa titip di beetip-campus.vercel.app
 
 #BeeTip #jastip #jastipbinus #BINUSAlamSutera #cuanmahasiswa #sidehustle #anakkampus
 
