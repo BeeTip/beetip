@@ -1,0 +1,61 @@
+{
+  "bgm": {
+    "path": "assets/bgm/track.mp3",
+    "volume": 0.9,
+    "query": "upbeat lo-fi house / playful pluck, ~120 BPM, punchy start",
+    "duration_s": 30
+  },
+  "bgm_pending": false,
+  "voices": [],
+  "sfx": [
+    {
+      "frame": 1,
+      "file": "assets/sfx/record-scratch.mp3",
+      "offset_s": 0,
+      "duration_s": 1.553,
+      "volume": 0.35
+    },
+    {
+      "frame": 1,
+      "file": "assets/sfx/pop.mp3",
+      "offset_s": 0,
+      "duration_s": 0.312,
+      "volume": 0.35
+    },
+    {
+      "frame": 2,
+      "file": "assets/sfx/whoosh.mp3",
+      "offset_s": 0,
+      "duration_s": 1.58,
+      "volume": 0.35
+    },
+    {
+      "frame": 3,
+      "file": "assets/sfx/pop-bubble.mp3",
+      "offset_s": 0,
+      "duration_s": 2.811,
+      "volume": 0.35
+    },
+    {
+      "frame": 4,
+      "file": "assets/sfx/ui-click-tap.mp3",
+      "offset_s": 0,
+      "duration_s": 0.576,
+      "volume": 0.35
+    },
+    {
+      "frame": 5,
+      "file": "assets/sfx/stamp-hit.mp3",
+      "offset_s": 0,
+      "duration_s": 0.816,
+      "volume": 0.35
+    },
+    {
+      "frame": 6,
+      "file": "assets/sfx/magic-chime-sparkle.mp3",
+      "offset_s": 0,
+      "duration_s": 3.329,
+      "volume": 0.35
+    }
+  ]
+}

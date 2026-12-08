@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="bt-bag"><path d="M170,236 H342 L355,378 Q357,402 333,402 H179 Q155,402 157,378 Z"/></clipPath>
+  </defs>
+  <path d="M256,70 L417,163 L417,349 L256,442 L95,349 L95,163 Z" fill="#F3AE4E" stroke="#F3AE4E" stroke-width="48" stroke-linejoin="round"/>
+  <path d="M214,236 C214,190 236,170 256,170 C276,170 298,190 298,236" fill="none" stroke="#2E3028" stroke-width="16" stroke-linecap="round"/>
+  <g fill="#FFFCF6" stroke="#2E3028" stroke-width="12" stroke-linejoin="round">
+    <path d="M196,232 C150,226 124,190 140,164 C156,140 196,156 214,206 Z"/>
+    <path d="M316,232 C362,226 388,190 372,164 C356,140 316,156 298,206 Z"/>
+  </g>
+  <path d="M170,236 H342 L355,378 Q357,402 333,402 H179 Q155,402 157,378 Z" fill="#2E3028"/>
+  <g clip-path="url(#bt-bag)" fill="#F3AE4E">
+    <rect x="140" y="282" width="240" height="26"/>
+    <rect x="140" y="338" width="240" height="26"/>
+  </g>
+</svg>

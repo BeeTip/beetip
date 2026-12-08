@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "preferences": {
+    "destination": {
+      "value": "instagram-reels",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.121Z"
+    },
+    "aspect": {
+      "value": "1080x1920",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.271Z"
+    },
+    "language": {
+      "value": "id-en-mixed",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.470Z"
+    },
+    "flow": {
+      "value": "automation",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.628Z"
+    },
+    "storyboard": {
+      "value": "yes",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.772Z"
+    },
+    "style_preset.product-launch-video": {
+      "value": "blue-professional",
+      "confirmed_in": [
+        "beetip-launch-reel"
+      ],
+      "updated_at": "2026-12-08T09:05:45.934Z"
+    }
+  },
+  "sightings": {}
+}

@@ -1,0 +1,8 @@
+{"id":"bgm_001","type":"bgm","path":"assets/bgm/track.mp3","source":"search","description":"upbeat lo-fi house / playful pluck, ~120 BPM, punchy start","duration":30,"provenance":{"provider":"heygen","prompt":"upbeat lo-fi house / playful pluck, ~120 BPM, punchy start"}}
+{"id":"sfx_001","type":"sfx","path":"assets/sfx/record-scratch.mp3","source":"search","description":"record scratch","duration":1.6,"provenance":{"provider":"heygen","prompt":"record scratch"}}
+{"id":"sfx_002","type":"sfx","path":"assets/sfx/pop.mp3","source":"search","description":"pop","duration":0.3,"provenance":{"provider":"heygen","prompt":"pop"}}
+{"id":"sfx_003","type":"sfx","path":"assets/sfx/whoosh.mp3","source":"search","description":"whoosh","duration":1.6,"provenance":{"provider":"heygen","prompt":"whoosh"}}
+{"id":"sfx_004","type":"sfx","path":"assets/sfx/pop-bubble.mp3","source":"search","description":"pop bubble","duration":2.8,"provenance":{"provider":"heygen","prompt":"pop bubble"}}
+{"id":"sfx_005","type":"sfx","path":"assets/sfx/ui-click-tap.mp3","source":"search","description":"ui click tap","duration":0.6,"provenance":{"provider":"heygen","prompt":"ui click tap"}}
+{"id":"sfx_006","type":"sfx","path":"assets/sfx/stamp-hit.mp3","source":"search","description":"stamp hit","duration":0.8,"provenance":{"provider":"heygen","prompt":"stamp hit"}}
+{"id":"sfx_007","type":"sfx","path":"assets/sfx/magic-chime-sparkle.mp3","source":"search","description":"magic chime sparkle","duration":3.3,"provenance":{"provider":"heygen","prompt":"magic chime sparkle"}}

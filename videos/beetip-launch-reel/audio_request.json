@@ -1,0 +1,44 @@
+{
+  "lines": [
+    {
+      "id": "01",
+      "sfx": [
+        "record scratch",
+        "pop"
+      ]
+    },
+    {
+      "id": "02",
+      "sfx": [
+        "whoosh"
+      ]
+    },
+    {
+      "id": "03",
+      "sfx": [
+        "pop bubble"
+      ]
+    },
+    {
+      "id": "04",
+      "sfx": [
+        "ui click tap"
+      ]
+    },
+    {
+      "id": "05",
+      "sfx": [
+        "stamp hit"
+      ]
+    },
+    {
+      "id": "06",
+      "sfx": [
+        "magic chime sparkle"
+      ]
+    }
+  ],
+  "bgm": {
+    "mode": "none"
+  }
+}

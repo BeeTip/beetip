@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Black.woff2") format("woff2"); font-weight: 900; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Bold.woff2") format("woff2"); font-weight: 700; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+      :root {
+        --oat: #f7f3e9; --paper: #fffcf6; --honey: #f3ae4e; --forest: #315344; --ink: #2e3028;
+        --rust: #a35724; --muted: #706d62; --line: #e5ded0; --sage: #dde9d9; --pers: #e9a17a; --palehoney: #f7e4bd;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--oat); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Geist", sans-serif; color: var(--ink); background: var(--oat); }
+      .clip { position: absolute; inset: 0; overflow: hidden; }
+      .abs { position: absolute; }
+      .disp { font-weight: 900; letter-spacing: -0.055em; line-height: 0.9; white-space: nowrap; }
+      .word { display: inline-block; }
+      .hex { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+      .pill { display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; }
+
+      #s1 { background: var(--ink); z-index: 1; }
+      #s1-zoom { position: absolute; inset: 0; }
+      #s1-a { left: 84px; top: 560px; font-size: 190px; color: var(--paper); }
+      #s1-b { left: 84px; top: 740px; font-size: 190px; color: var(--paper); }
+      #s1-b span { color: var(--honey); }
+      #s1-c { left: 84px; top: 960px; font-size: 64px; font-weight: 600; color: #cfcabd; }
+      #s1-chip { left: 84px; top: 1120px; }
+      #s1-chip .pill { background: var(--paper); color: var(--ink); font-size: 60px; font-weight: 800; padding: 28px 52px; letter-spacing: -0.03em; }
+      #s1-chip b { color: var(--forest); margin-left: 18px; }
+      #s1-strike { left: -24px; right: -24px; top: 46%; height: 16px; border-radius: 99px; background: var(--honey); transform-origin: left center; }
+      #s1-hex { left: 700px; top: 180px; width: 300px; height: 346px; background: #3b3d33; }
+      #s1-bag { left: 790px; top: 290px; width: 120px; height: 120px; filter: invert(1) brightness(0.9); }
+
+      #s2bg { z-index: 2; background: radial-gradient(120% 80% at 50% 60%, #fbefd6 0%, #f7e4bd 70%, #efd5a3 100%); }
+      #stage { z-index: 3; }
+      #stage canvas { width: 1080px; height: 1920px; display: block; }
+      #s2ui { z-index: 4; }
+      #s2-a { left: 84px; top: 170px; font-size: 150px; }
+      #s2-b { left: 84px; top: 320px; font-size: 150px; color: var(--rust); }
+
+      #s3 { z-index: 5; background: var(--oat); }
+      #s3-num { left: 84px; top: 250px; font-size: 186px; color: var(--forest); font-variant-numeric: tabular-nums; }
+      #s3-bar { left: 84px; top: 450px; width: 912px; height: 30px; display: flex; gap: 12px; }
+      #s3-bar i { flex: 1; border-radius: 99px; background: var(--line); position: relative; overflow: hidden; }
+      #s3-bar i b { position: absolute; inset: 0; background: var(--honey); transform-origin: left center; border-radius: 99px; }
+      #s3-cap { left: 84px; top: 500px; font-size: 40px; font-weight: 700; }
+      #s3-cap span { color: var(--muted); font-weight: 500; }
+      .offer { left: 84px; width: 912px; height: 196px; background: var(--paper); border: 3px solid var(--line); border-radius: 40px; display: flex; align-items: center; gap: 30px; padding: 0 44px; box-shadow: 0 30px 60px -34px rgba(46, 48, 40, 0.5); }
+      .offer .av { width: 104px; height: 104px; border-radius: 50%; background: #f2d9a4; display: flex; align-items: center; justify-content: center; font-size: 46px; font-weight: 800; flex: none; }
+      .offer .who { flex: 1; min-width: 0; }
+      .offer .who b { display: block; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; }
+      .offer .who span { display: block; font-size: 36px; color: var(--muted); margin-top: 6px; }
+      .offer .amt { text-align: right; }
+      .offer .amt b { display: block; font-size: 50px; font-weight: 900; color: var(--forest); letter-spacing: -0.03em; }
+      .offer .amt span { display: block; font-size: 28px; color: var(--muted); font-weight: 600; }
+      #o1 { top: 610px; }
+      #o2 { top: 836px; }
+      #o3 { top: 1062px; }
+      #s3-full { left: 600px; top: 1290px; }
+      #s3-full .pill { background: #f9ead2; color: var(--rust); border: 4px solid var(--rust); font-size: 46px; font-weight: 800; padding: 20px 40px; }
+
+      #s4 { z-index: 6; background: var(--oat); }
+      #s4-flood { left: 540px; top: 960px; width: 120px; height: 138px; margin-left: -60px; margin-top: -69px; background: var(--honey); }
+      #s4-h { left: 84px; top: 300px; font-size: 128px; }
+      #s4-h .l2 { color: var(--paper); }
+      #s4-badge { left: 74px; top: 800px; width: 300px; height: 320px; background: var(--ink); }
+      #s4-logo { left: 84px; top: 820px; width: 280px; height: 280px; }
+      #s4-word { left: 390px; top: 880px; font-size: 168px; }
+      #s4-word span { color: var(--rust); }
+      #s4-cta { left: 84px; top: 1200px; }
+      #s4-cta .pill { background: var(--ink); color: var(--paper); font-size: 48px; font-weight: 800; padding: 28px 54px; }
+      #s4-sub { left: 84px; top: 1360px; font-size: 40px; font-weight: 600; color: #6b4a1a; }
+
+      #grain { z-index: 50; inset: 0; pointer-events: none; opacity: 0.08; mix-blend-mode: multiply; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.12  0 0 0 0.9 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="14" data-width="1080" data-height="1920">
+      <div id="s1" class="clip" data-start="0" data-duration="2.53" data-track-index="1">
+        <div id="s1-zoom">
+          <div id="s1-hex" class="abs hex"></div>
+          <img id="s1-bag" class="abs" src="assets/img/bag.svg" alt="" />
+          <div id="s1-a" class="abs disp">Udah mau</div>
+          <div id="s1-b" class="abs disp">ke <span>AEON?</span></div>
+          <div id="s1-c" class="abs">Sekalian bawa titipan.</div>
+          <div id="s1-chip" class="abs"><div style="position: relative; display: inline-flex"><span class="pill">Ongkos jalan:<b>Rp0</b></span><i id="s1-strike" class="abs" data-layout-allow-occlusion></i></div></div>
+        </div>
+      </div>
+
+      <div id="s2bg" class="clip" data-start="2.53" data-duration="2.53" data-track-index="1"></div>
+      <div id="stage" class="clip" data-start="2.53" data-duration="2.53" data-track-index="2"><canvas id="gl" width="1080" height="1920"></canvas></div>
+      <div id="s2ui" class="clip" data-start="2.53" data-duration="2.53" data-track-index="3">
+        <div id="s2-a" class="abs disp">Buka</div>
+        <div id="s2-b" class="abs disp">jasa titip.</div>
+      </div>
+
+      <div id="s3" class="clip" data-start="5.06" data-duration="5.06" data-track-index="1">
+        <div id="s3-num" class="abs disp">Rp<span id="s3-val">0</span></div>
+        <div id="s3-bar" class="abs"><i><b id="bar1"></b></i><i><b id="bar2"></b></i><i><b id="bar3"></b></i></div>
+        <div id="s3-cap" class="abs"><span id="s3-count">0</span>/3 titipan <span>· AEON Mall BSD</span></div>
+        <div id="o1" class="abs offer"><div class="av">N</div><div class="who"><b>Nadia Putri</b><span>Kopi Kenangan, 1x</span></div><div class="amt"><b>+Rp10.000</b><span>ongkos jasa</span></div></div>
+        <div id="o2" class="abs offer"><div class="av">S</div><div class="who"><b>Salma Aulia</b><span>Chatime Brown Sugar, 1x</span></div><div class="amt"><b>+Rp10.000</b><span>ongkos jasa</span></div></div>
+        <div id="o3" class="abs offer"><div class="av">D</div><div class="who"><b>Dimas Wijaya</b><span>Roti Bakery, 2x</span></div><div class="amt"><b>+Rp10.000</b><span>ongkos jasa</span></div></div>
+        <div id="s3-full" class="abs"><span class="pill">Kapasitas penuh</span></div>
+      </div>
+
+      <div id="s4" class="clip" data-start="10.12" data-duration="3.88" data-track-index="1">
+        <div id="s4-flood" class="abs hex"></div>
+        <div id="s4-h" class="abs disp"><div id="s4-l1">Ongkos jalanmu</div><div class="l2" id="s4-l2">ketutup.</div></div>
+        <div id="s4-badge" class="abs hex"></div>
+        <img id="s4-logo" class="abs" src="assets/img/logo-mark.svg" alt="BeeTip" />
+        <div id="s4-word" class="abs disp">beetip<span>.</span></div>
+        <div id="s4-cta" class="abs"><span class="pill">Buka jasa titip · link in bio</span></div>
+        <div id="s4-sub" class="abs">@beetipin · Titip ke yang lagi jalan.</div>
+      </div>
+
+      <div id="grain" class="clip" data-start="0" data-duration="14" data-track-index="9"></div>
+
+      <audio id="bgm" src="assets/bgm/track.mp3" data-start="0" data-duration="14" data-media-start="0.44" data-track-index="20" data-volume="0.9" data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0.9},{"t":12.8,"v":0.9},{"t":14,"v":0}]}]}'></audio>
+      <audio id="sfx-pop" src="assets/sfx/pop.mp3" data-start="1.26" data-duration="0.3" data-track-index="21" data-volume="0.5"></audio>
+      <audio id="sfx-scratch" src="assets/sfx/record-scratch.mp3" data-start="1.88" data-duration="1.0" data-track-index="22" data-volume="0.45"></audio>
+      <audio id="sfx-tap" src="assets/sfx/ui-click-tap.mp3" data-start="4.1" data-duration="0.55" data-track-index="23" data-volume="0.6"></audio>
+      <audio id="sfx-coin1" src="assets/sfx/coin.mp3" data-start="5.69" data-duration="0.8" data-track-index="24" data-volume="0.45"></audio>
+      <audio id="sfx-coin2" src="assets/sfx/coin.mp3" data-start="6.95" data-duration="0.8" data-track-index="25" data-volume="0.45"></audio>
+      <audio id="sfx-coin3" src="assets/sfx/coin.mp3" data-start="8.22" data-duration="0.8" data-track-index="26" data-volume="0.45"></audio>
+      <audio id="sfx-cash" src="assets/sfx/cash-register.mp3" data-start="8.85" data-duration="1.2" data-track-index="27" data-volume="0.45"></audio>
+      <audio id="sfx-chime" src="assets/sfx/magic-chime-sparkle.mp3" data-start="11.38" data-duration="2.4" data-track-index="28" data-volume="0.45"></audio>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+      const DUR = 14, W = 1080, H = 1920, B = 0.632;
+      const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+      const lerp = (a, b, p) => a + (b - a) * p;
+      const seg = (t, a, b, e = "none") => gsap.parseEase(e)(clamp((t - a) / (b - a)));
+
+      const canvas = document.getElementById("gl");
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, H, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 200);
+      camera.position.set(0, 3.2, 14);
+      camera.lookAt(0, 3.8, 0);
+      scene.add(new THREE.HemisphereLight(0xfff6e4, 0xc9b89a, 1.6));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      key.position.set(6, 10, 10);
+      scene.add(key);
+
+      function roundedRectGeo(w, h, r) {
+        const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+        s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+        s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+        s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+        const g = new THREE.ShapeGeometry(s, 16), pos = g.attributes.position, uv = g.attributes.uv;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + w / 2) / w, (pos.getY(i) + h / 2) / h);
+        return g;
+      }
+
+      const phone = new THREE.Group();
+      scene.add(phone);
+      const PW = 2.62, PH = 5.42, SW = 2.42, SH = 5.22;
+      phone.add(new THREE.Mesh(new RoundedBoxGeometry(PW, PH, 0.28, 6, 0.34), new THREE.MeshStandardMaterial({ color: 0x1c1d19, roughness: 0.32, metalness: 0.5 })));
+      const scr = document.createElement("canvas");
+      scr.width = 585; scr.height = 1262;
+      const sx = scr.getContext("2d");
+      const scrTex = new THREE.CanvasTexture(scr);
+      scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 8;
+      const screen = new THREE.Mesh(roundedRectGeo(SW, SH, 0.26), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }));
+      screen.position.z = 0.142;
+      phone.add(screen);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.15, 48), new THREE.MeshBasicMaterial({ color: 0xf3ae4e, transparent: true, opacity: 0, depthWrite: false }));
+      ring.position.set(0.3, (0.5 - 1407 / 2524) * SH, 0.16);
+      phone.add(ring);
+
+      let imgs = {};
+      function drawScreen(hl, press) {
+        sx.fillStyle = "#f7f3e9"; sx.fillRect(0, 0, 585, 1262);
+        sx.drawImage(imgs.plate, 0, 0, 1170, 2524, 0, 0, 585, 1262);
+        if (hl > 0) {
+          sx.save();
+          sx.globalAlpha = hl;
+          sx.fillStyle = "rgba(243,174,78,0.16)";
+          sx.strokeStyle = "#f3ae4e"; sx.lineWidth = 6;
+          const s = 1 - 0.02 * press, cx = 292.5, cy = 704, w = 535 * s, h = 258 * s;
+          sx.beginPath(); sx.roundRect(cx - w / 2, cy - h / 2, w, h, 22); sx.fill(); sx.stroke();
+          sx.restore();
+        }
+        sx.drawImage(imgs.nav, 0, 0, 1170, 200, 0, 1162, 585, 100);
+        sx.fillStyle = "#111"; sx.beginPath(); sx.roundRect(240, 12, 105, 30, 15); sx.fill();
+        scrTex.needsUpdate = true;
+      }
+
+      function renderAt(t) {
+        if (!imgs.plate) return;
+        const t0 = 2.53;
+        const rise = seg(t, t0, t0 + 0.9, "expo.out");
+        const out = seg(t, 4.7, 5.06, "power3.in");
+        const fl = Math.sin((t - t0) * 1.8);
+        phone.position.set(lerp(0, 0.4, out), lerp(-7, 3.0, rise) + fl * 0.05 + out * 9, 2.4);
+        phone.rotation.set(lerp(-1.25, -0.05, rise) - out * 0.5, lerp(0.55, -0.2, rise) + fl * 0.03, lerp(0.12, 0.03, rise) - out * 0.2);
+        phone.scale.setScalar(0.94);
+        const press = seg(t, 4.05, 4.12, "power2.out") - seg(t, 4.12, 4.35, "power2.out");
+        drawScreen(seg(t, 3.9, 4.1, "power2.out"), press);
+        const rk = seg(t, 4.08, 4.6, "power2.out");
+        ring.material.opacity = t > 4.08 && t < 4.6 ? 1 - rk : 0;
+        ring.scale.setScalar(0.6 + 3.2 * rk);
+        renderer.render(scene, camera);
+      }
+
+      const tl = gsap.timeline({ paused: true });
+      const slam = (sel, at, extra = {}) => tl.fromTo(sel, { y: 110, scale: 1.22, opacity: 0, filter: "blur(14px)" }, { y: 0, scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "expo.out", ...extra }, at);
+
+      // S1 hook
+      tl.fromTo("#s1-a", { y: 70, scale: 1.12, filter: "blur(6px)" }, { y: 0, scale: 1, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, 0);
+      slam("#s1-b", B);
+      tl.fromTo("#s1-hex", { scale: 0.4, rotation: -30, opacity: 0 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.6, ease: "expo.out" }, B);
+      tl.fromTo("#s1-bag", { scale: 0, rotation: -20 }, { scale: 1, rotation: 0, duration: 0.5, ease: "back.out(2.4)" }, B + 0.1);
+      tl.to(["#s1-hex", "#s1-bag"], { y: -14, duration: 0.6, ease: "sine.inOut", yoyo: true, repeat: 1 }, B + 0.7);
+      tl.fromTo("#s1-c", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 2 * B);
+      tl.fromTo("#s1-chip", { scale: 0.4, opacity: 0, transformOrigin: "0% 50%" }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(2.2)" }, 2 * B);
+      tl.fromTo("#s1-strike", { scaleX: 0 }, { scaleX: 1, duration: 0.16, ease: "power3.out" }, 3 * B);
+      tl.fromTo("#s1-chip", { x: 0 }, { keyframes: { x: [0, -16, 14, -8, 5, 0] }, duration: 0.3, ease: "none" }, 3 * B);
+      tl.fromTo("#s1-zoom", { scale: 1 }, { scale: 1.05, duration: 0.6, ease: "power2.in" }, 3 * B);
+
+      // S2 phone
+      slam("#s2-a", 5 * B); slam("#s2-b", 5 * B + 0.32);
+      tl.to(["#s2-a", "#s2-b"], { opacity: 0, y: -60, duration: 0.3, ease: "power2.in" }, 4.75);
+
+      // S3 earnings
+      tl.fromTo("#s3-num", { opacity: 0, scale: 0.85, transformOrigin: "0% 50%" }, { opacity: 1, scale: 1, duration: 0.35, ease: "expo.out" }, 8 * B);
+      tl.fromTo(["#s3-bar", "#s3-cap"], { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out", stagger: 0.08 }, 8 * B + 0.1);
+      const val = document.getElementById("s3-val"), cnt = document.getElementById("s3-count");
+      const fmt = (v) => (v === 0 ? "0" : Math.round(v).toLocaleString("id-ID"));
+      const money = { v: 0 };
+      const setMoney = () => (val.textContent = fmt(Math.round(money.v / 100) * 100));
+      tl.set(money, { v: 0, onUpdate: setMoney }, 8 * B);
+      [9, 11, 13].forEach((k, i) => {
+        const at = k * B;
+        tl.fromTo(`#o${i + 1}`, { y: -260, rotation: i === 1 ? -6 : 5, opacity: 0, scale: 1.08 }, { y: 0, rotation: i === 1 ? -1.2 : 1.2, opacity: 1, scale: 1, duration: 0.45, ease: "bounce.out" }, at);
+        tl.fromTo(`#bar${i + 1}`, { scaleX: 0 }, { scaleX: 1, duration: 0.4, ease: "power3.out" }, at + 0.1);
+        tl.to(money, { v: (i + 1) * 10000, duration: 0.5, ease: "power2.out", onUpdate: setMoney }, at + 0.05);
+        tl.call(() => (cnt.textContent = String(i + 1)), null, at + 0.1);
+        tl.fromTo("#s3-num", { scale: 1.08 }, { scale: 1, duration: 0.3, ease: "power2.out" }, at + 0.1);
+      });
+      tl.call(() => (cnt.textContent = "0"), null, 8 * B + 0.01);
+      tl.fromTo("#s3-full", { scale: 2.2, rotation: -16, opacity: 0 }, { scale: 1, rotation: -6, opacity: 1, duration: 0.25, ease: "power4.in" }, 14 * B);
+      tl.fromTo("#s3", { x: 0 }, { keyframes: { x: [0, -10, 9, -5, 0] }, duration: 0.25, ease: "none" }, 14 * B + 0.25);
+
+      // S4 payoff
+      tl.fromTo("#s4-flood", { scale: 0 }, { scale: 28, duration: 0.5, ease: "power3.inOut" }, 16 * B);
+      tl.fromTo("#s4-l1", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "expo.out" }, 16 * B + 0.25);
+      slam("#s4-l2", 17 * B);
+      tl.fromTo(["#s4-badge", "#s4-logo"], { scale: 0, rotation: -25 }, { scale: 1, rotation: 0, duration: 0.9, ease: "elastic.out(1, 0.55)" }, 18 * B);
+      tl.fromTo("#s4-word", { x: -60, opacity: 0, filter: "blur(10px)" }, { x: 0, opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 18 * B + 0.2);
+      tl.fromTo("#s4-cta", { y: 60, opacity: 0, scale: 0.85, transformOrigin: "0% 50%" }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 19 * B);
+      tl.fromTo("#s4-sub", { opacity: 0 }, { opacity: 1, duration: 0.4 }, 19 * B + 0.3);
+      tl.to(["#s4-badge", "#s4-logo"], { y: -12, duration: 0.63, ease: "sine.inOut", repeat: 2, yoyo: true }, 19 * B + 0.3);
+
+      const clock = { t: 0 };
+      tl.to(clock, { t: DUR, duration: DUR, ease: "none", onUpdate: () => renderAt(clock.t) }, 0);
+      window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+
+      const loader = new THREE.ImageLoader();
+      const loadImg = (src) => new Promise((res, rej) => loader.load(src, res, undefined, rej));
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["beetip-provider-stage"] = Promise.all([loadImg("assets/img/plate-new.png"), loadImg("assets/img/navbar-c.png")]).then(([plate, nav]) => {
+        imgs = { plate, nav };
+        renderAt(tl.time());
+      });
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

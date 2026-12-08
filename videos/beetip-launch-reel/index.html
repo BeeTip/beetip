@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.181.2/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Black.woff2") format("woff2"); font-weight: 900; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Bold.woff2") format("woff2"); font-weight: 700; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-SemiBold.woff2") format("woff2"); font-weight: 600; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; }
+      @font-face { font-family: "Geist"; src: url("assets/fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; }
+      :root {
+        --oat: #f7f3e9; --paper: #fffcf6; --honey: #f3ae4e; --forest: #315344; --ink: #2e3028;
+        --rust: #a35724; --muted: #706d62; --line: #e5ded0; --sage: #dde9d9; --pers: #e9a17a; --palehoney: #f7e4bd;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--oat); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Geist", sans-serif; color: var(--ink); background: var(--oat); }
+      .clip { position: absolute; inset: 0; overflow: hidden; }
+      .abs { position: absolute; }
+      .disp { font-weight: 900; letter-spacing: -0.055em; line-height: 0.9; white-space: nowrap; }
+      .word { display: inline-block; }
+      .hex { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+      .pill { display: inline-flex; align-items: center; border-radius: 999px; white-space: nowrap; }
+      .card-frame { background: var(--paper); border: 3px solid var(--line); border-radius: 44px; box-shadow: 0 40px 80px -36px rgba(46, 48, 40, 0.45); overflow: hidden; }
+      .card-frame img { display: block; width: 100%; }
+
+      /* S1 hook */
+      #s1 { background: var(--oat); z-index: 1; }
+      #s1-zoom { position: absolute; inset: 0; }
+      #s1-hex { left: 560px; top: 150px; width: 640px; height: 740px; background: var(--palehoney); }
+      #s1-cup { left: 690px; top: 330px; width: 300px; height: 300px; }
+      #s1-a { left: 84px; top: 560px; font-size: 200px; }
+      #s1-b { left: 84px; top: 740px; font-size: 200px; color: var(--rust); }
+      #s1-c { left: 84px; top: 965px; font-size: 118px; line-height: 0.95; color: var(--muted); }
+      #s1-chip { left: 84px; top: 1260px; }
+      #s1-chip .pill { background: var(--ink); color: var(--paper); font-size: 68px; font-weight: 800; padding: 30px 56px; letter-spacing: -0.03em; }
+      #s1-chip b { color: var(--honey); margin-left: 22px; }
+      #s1-strike { left: -24px; right: -24px; top: 46%; height: 18px; border-radius: 99px; background: var(--rust); transform-origin: left center; }
+
+      /* S2 turn */
+      #s2 { background: var(--forest); z-index: 2; }
+      #s2-tapi { left: 84px; top: 610px; font-size: 76px; font-weight: 600; color: #cfe0d2; }
+      #s2-a { left: 84px; top: 740px; font-size: 168px; color: var(--paper); }
+      #s2-b { left: 84px; top: 900px; font-size: 168px; color: var(--honey); }
+      #s2-c { left: 84px; top: 1060px; font-size: 168px; color: var(--honey); }
+      #s2-trail { left: 0; top: 1240px; width: 1080px; height: 560px; }
+      #s2-bee { left: 0; top: 0; width: 150px; height: 150px; }
+      #s2-iris { left: 0; top: 0; width: 120px; height: 138px; background: var(--honey); }
+
+      /* S3/S4 three.js stage */
+      #s34bg { z-index: 3; background: linear-gradient(180deg, #f7f3e9 0%, #f3ecdc 100%); }
+      #s34bg-warm { position: absolute; inset: 0; background: radial-gradient(120% 80% at 50% 60%, #fbefd6 0%, #f7e4bd 70%, #efd5a3 100%); opacity: 0; }
+      #stage { z-index: 4; }
+      #stage canvas { width: 1080px; height: 1920px; display: block; }
+      #s3ui { z-index: 5; }
+      #s3-fade { left: 0; top: 0; width: 1080px; height: 640px; background: linear-gradient(180deg, rgba(247, 243, 233, 0.96) 0%, rgba(247, 243, 233, 0.85) 60%, rgba(247, 243, 233, 0) 100%); }
+      #s3-h { left: 84px; top: 190px; font-size: 92px; line-height: 1; }
+      #s3-h .l2 { color: var(--rust); }
+      .poi { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+      .poi .tag { position: absolute; left: 0; bottom: 0; transform-origin: 0% 100%; display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px; background: var(--paper); border: 3px solid var(--line); border-radius: 999px; font-size: 34px; font-weight: 700; white-space: nowrap; box-shadow: 0 18px 30px -18px rgba(46, 48, 40, 0.5); }
+      .poi .dot { width: 22px; height: 22px; border-radius: 50%; }
+      .poi.flip .tag { left: auto; right: 0; transform-origin: 100% 100%; }
+      #s3-chip { left: 84px; top: 575px; background: var(--paper); border: 3px solid var(--line); font-size: 44px; font-weight: 700; padding: 24px 40px; gap: 20px; box-shadow: 0 20px 40px -24px rgba(46, 48, 40, 0.5); }
+      #s3-live { width: 26px; height: 26px; border-radius: 50%; background: #2f9e5b; }
+      #s3-iris { left: 540px; top: 1000px; width: 120px; height: 138px; margin-left: -60px; margin-top: -69px; background: var(--honey); }
+      #s4ui { z-index: 6; }
+      #s4-a { left: 84px; top: 170px; font-size: 168px; }
+      #s4-b { left: 84px; top: 330px; font-size: 168px; color: var(--rust); }
+      #s4-sticker { left: 600px; top: 1330px; width: 380px; height: 380px; }
+      #s4-sticker .in { position: absolute; inset: 0; border-radius: 50%; background: var(--honey); display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 30px 60px -30px rgba(46, 48, 40, 0.6); border: 6px dashed rgba(46, 48, 40, 0.25); }
+      #s4-sticker small { font-size: 36px; font-weight: 700; }
+      #s4-sticker strong { font-size: 84px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
+      #s4-sticker em { font-style: normal; font-size: 32px; font-weight: 600; margin-top: 6px; }
+
+      /* S5 proof */
+      #s5 { background: var(--oat); z-index: 7; }
+      #s5-comb { inset: 0; opacity: 0.07; }
+      .s5w { left: 84px; font-size: 140px; }
+      #s5-w1 { top: 170px; }
+      #s5-w2 { top: 300px; }
+      #s5-w3 { top: 430px; color: var(--rust); }
+      .s5card { left: 540px; top: 1130px; }
+      .s5card .card-frame { position: absolute; transform: translate(-50%, -50%); }
+      #s5-c1 .card-frame { width: 900px; padding: 34px; }
+      #s5-c2 .card-frame { width: 940px; }
+      #s5-c3 .card-frame { width: 600px; padding: 20px; }
+
+      /* S6 payoff */
+      #s6 { background: var(--oat); z-index: 8; }
+      #s6-forest { inset: 0; background: var(--forest); clip-path: circle(0px at 540px 900px); }
+      #s6-h { left: 0; right: 0; top: 480px; text-align: center; font-size: 132px; }
+      #s6-h .r2 { display: block; margin-top: 10px; }
+      #s6-cup { left: 410px; top: 930px; width: 260px; height: 260px; }
+      .tile { width: 120px; height: 138px; left: 540px; top: 900px; margin-left: -60px; margin-top: -69px; }
+      #s6-logo { left: 330px; top: 690px; width: 420px; height: 420px; }
+      #s6-word { left: 0; right: 0; top: 1130px; text-align: center; font-size: 190px; color: var(--paper); }
+      #s6-word span { color: var(--honey); }
+      #s6-tag { left: 0; right: 0; top: 1320px; text-align: center; font-size: 56px; font-weight: 500; color: #cfe0d2; }
+      #s6-cta { left: 0; right: 0; top: 1420px; text-align: center; }
+      #s6-cta .pill { background: var(--honey); color: var(--ink); font-size: 46px; font-weight: 800; padding: 26px 52px; }
+
+      #grain { z-index: 50; inset: 0; pointer-events: none; opacity: 0.08; mix-blend-mode: multiply; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.12  0 0 0 0.9 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="23" data-width="1080" data-height="1920">
+      <!-- S1 HOOK 0-3 -->
+      <div id="s1" class="clip" data-start="0" data-duration="3" data-track-index="1">
+        <div id="s1-zoom">
+          <div id="s1-hex" class="abs hex"></div>
+          <img id="s1-cup" class="abs" src="assets/img/drink.svg" alt="" />
+          <div id="s1-a" class="abs disp">Craving</div>
+          <div id="s1-b" class="abs disp">boba?</div>
+          <div id="s1-c" class="abs disp">Kelas<br />5 menit lagi.</div>
+          <div id="s1-chip" class="abs"><div style="position: relative; display: inline-flex"><span class="pill">Ke AEON?<b><span id="s1-min">0</span> menit</b></span><i id="s1-strike" class="abs" data-layout-allow-occlusion></i></div></div>
+        </div>
+      </div>
+
+      <!-- S2 TURN 3-5.5 -->
+      <div id="s2" class="clip" data-start="3" data-duration="2.5" data-track-index="1">
+        <div id="s2-tapi" class="abs">Tapi...</div>
+        <div id="s2-a" class="abs disp">someone's</div>
+        <div id="s2-b" class="abs disp">already</div>
+        <div id="s2-c" class="abs disp">going.</div>
+        <svg id="s2-trail" class="abs" viewBox="0 0 1080 560">
+          <defs><mask id="s2-mask"><path id="s2-mpath" d="M -60 500 C 220 180, 520 560, 760 300 S 1020 40, 1180 -60" fill="none" stroke="#fff" stroke-width="30" /></mask></defs>
+          <path id="s2-path" d="M -60 500 C 220 180, 520 560, 760 300 S 1020 40, 1180 -60" fill="none" stroke="#f3ae4e" stroke-width="9" stroke-linecap="round" stroke-dasharray="18 22" mask="url(#s2-mask)" />
+        </svg>
+        <img id="s2-bee" class="abs" src="assets/img/logo-mark.svg" alt="" />
+        <div id="s2-iris" class="abs hex"></div>
+      </div>
+
+      <!-- S3+S4 3D stage 5.5-15.5 -->
+      <div id="s34bg" class="clip" data-start="5.5" data-duration="10" data-track-index="1"><div id="s34bg-warm"></div></div>
+      <div id="stage" class="clip" data-start="5.5" data-duration="10" data-track-index="2"><canvas id="gl" width="1080" height="1920"></canvas></div>
+      <div id="s3ui" class="clip" data-start="5.5" data-duration="5.2" data-track-index="3">
+        <div id="s3-fade" class="abs"></div>
+        <div id="s3-labels">
+          <div class="poi" id="poi-0"><div class="tag"><i class="dot" style="background: #315344"></i>Kampus</div></div>
+          <div class="poi" id="poi-1"><div class="tag"><i class="dot" style="background: #f3ae4e"></i>AEON Mall BSD</div></div>
+          <div class="poi flip" id="poi-2"><div class="tag"><i class="dot" style="background: #e9a17a"></i>KFC · Summarecon</div></div>
+          <div class="poi" id="poi-3"><div class="tag"><i class="dot" style="background: #a35724"></i>Indomaret</div></div>
+        </div>
+        <div id="s3-h" class="abs disp">
+          <div id="s3-h1">Anak BINUS lagi ke</div>
+          <div class="l2"><span class="word" id="s3-w1">AEON,</span> <span class="word" id="s3-w2">KFC,</span></div>
+          <div class="l2"><span class="word" id="s3-w3">Indomaret.</span></div>
+        </div>
+        <div id="s3-chip" class="abs pill"><i id="s3-live"></i>3 jastip tersedia sekarang</div>
+        <div id="s3-iris" class="abs hex"></div>
+      </div>
+      <div id="s4ui" class="clip" data-start="10.5" data-duration="5" data-track-index="4">
+        <div id="s4-a" class="abs disp">Tinggal</div>
+        <div id="s4-b" class="abs disp">titip.</div>
+        <div id="s4-sticker" class="abs"><div class="in"><small>Ongkos jasa</small><strong>Rp10rb</strong><em>jelas dari awal</em></div></div>
+      </div>
+
+      <!-- S5 PROOF 15.5-18.5 -->
+      <div id="s5" class="clip" data-start="15.5" data-duration="3" data-track-index="1">
+        <svg id="s5-comb" class="abs" width="1080" height="1920"><defs><pattern id="hp" width="84" height="146" patternUnits="userSpaceOnUse"><path d="M42 0 L84 24 L84 73 L42 97 L0 73 L0 24 Z M42 97 L42 146" fill="none" stroke="#2e3028" stroke-width="3" /></pattern></defs><rect width="1080" height="1920" fill="url(#hp)" /></svg>
+        <div id="s5-w1" class="abs disp s5w">Deal.</div>
+        <div id="s5-w2" class="abs disp s5w">Dibeli.</div>
+        <div id="s5-w3" class="abs disp s5w">Diantar.</div>
+        <div id="s5-c1" class="abs s5card"><div class="card-frame"><img src="assets/img/card-chat.png" alt="" /></div></div>
+        <div id="s5-c2" class="abs s5card"><div class="card-frame"><img src="assets/img/card-status.png" alt="" /></div></div>
+        <div id="s5-c3" class="abs s5card"><div class="card-frame"><img src="assets/img/card-qr.png" alt="" /></div></div>
+      </div>
+
+      <!-- S6 PAYOFF 18.5-23 -->
+      <div id="s6" class="clip" data-start="18.5" data-duration="4.5" data-track-index="1">
+        <div id="s6-forest" class="abs"></div>
+        <div id="s6-h" class="abs disp"><span class="word" id="s6-w1">Boba</span> <span class="word" id="s6-w2">sampai</span><span class="r2"><span class="word" id="s6-w3">kelas.</span></span></div>
+        <img id="s6-cup" class="abs" src="assets/img/drink.svg" alt="" />
+        <div class="abs hex tile" id="t0" style="background: #f3ae4e"></div>
+        <div class="abs hex tile" id="t1" style="background: #f7e4bd"></div>
+        <div class="abs hex tile" id="t2" style="background: #e9a17a"></div>
+        <div class="abs hex tile" id="t3" style="background: #dde9d9"></div>
+        <div class="abs hex tile" id="t4" style="background: #f3ae4e"></div>
+        <div class="abs hex tile" id="t5" style="background: #a35724"></div>
+        <img id="s6-logo" class="abs" src="assets/img/logo-mark.svg" alt="BeeTip" />
+        <div id="s6-word" class="abs disp">beetip<span>.</span></div>
+        <div id="s6-tag" class="abs">Titip ke yang lagi jalan.</div>
+        <div id="s6-cta" class="abs"><span class="pill">Link in bio · @beetipin</span></div>
+      </div>
+
+      <div id="grain" class="clip" data-start="0" data-duration="23" data-track-index="9"></div>
+
+      <audio id="bgm" src="assets/bgm/track.mp3" data-start="0" data-duration="8.05" data-track-index="20" data-volume="0.9" data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0.9},{"t":7.95,"v":0.9},{"t":8.05,"v":0}]}]}'></audio>
+      <audio id="bgm2" src="assets/bgm/track.mp3" data-start="7.95" data-media-start="3.95" data-duration="15.05" data-track-index="19" data-volume="0.9" data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.1,"v":0.9},{"t":13.65,"v":0.9},{"t":15.05,"v":0}]}]}'></audio>
+      <audio id="sfx-pop" src="assets/sfx/pop.mp3" data-start="1.75" data-duration="0.31" data-track-index="21" data-volume="0.5"></audio>
+      <audio id="sfx-scratch" src="assets/sfx/record-scratch.mp3" data-start="2.48" data-duration="1.0" data-track-index="22" data-volume="0.45"></audio>
+      <audio id="sfx-whoosh" src="assets/sfx/whoosh.mp3" data-start="3.5" data-duration="1.5" data-track-index="23" data-volume="0.4"></audio>
+      <audio id="sfx-bubbles" src="assets/sfx/pop-bubble.mp3" data-start="6.0" data-duration="2.2" data-track-index="24" data-volume="0.35"></audio>
+      <audio id="sfx-whoosh2" src="assets/sfx/whoosh.mp3" data-start="10.2" data-duration="1.4" data-track-index="25" data-volume="0.3"></audio>
+      <audio id="sfx-tap" src="assets/sfx/ui-click-tap.mp3" data-start="14.2" data-duration="0.58" data-track-index="26" data-volume="0.6"></audio>
+      <audio id="sfx-pop2" src="assets/sfx/pop.mp3" data-start="14.6" data-duration="0.31" data-track-index="27" data-volume="0.45"></audio>
+      <audio id="sfx-stamp1" src="assets/sfx/stamp-hit.mp3" data-start="15.5" data-duration="0.5" data-track-index="28" data-volume="0.45"></audio>
+      <audio id="sfx-stamp2" src="assets/sfx/stamp-hit.mp3" data-start="16.5" data-duration="0.5" data-track-index="29" data-volume="0.45"></audio>
+      <audio id="sfx-stamp3" src="assets/sfx/stamp-hit.mp3" data-start="17.5" data-duration="0.5" data-track-index="30" data-volume="0.45"></audio>
+      <audio id="sfx-chime" src="assets/sfx/magic-chime-sparkle.mp3" data-start="20.0" data-duration="2.5" data-track-index="31" data-volume="0.45"></audio>
+    </div>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+      const DUR = 23;
+      const W = 1080, H = 1920;
+      const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+      const lerp = (a, b, p) => a + (b - a) * p;
+      const ease = (name) => gsap.parseEase(name);
+      const seg = (t, a, b, e = "none") => ease(e)(clamp((t - a) / (b - a)));
+      function mulberry32(a) { return function () { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+      // ---------- three.js stage ----------
+      const canvas = document.getElementById("gl");
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(W, H, false);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 200);
+      scene.add(new THREE.HemisphereLight(0xfff6e4, 0xc9b89a, 1.6));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+      sun.position.set(7, 16, 9);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 16, bottom: -16, near: 1, far: 50 });
+      sun.shadow.radius = 4;
+      scene.add(sun);
+
+      const loader = new THREE.ImageLoader();
+      const loadImg = (src) => new Promise((res, rej) => loader.load(src, res, undefined, rej));
+
+      function roundedRectGeo(w, h, r) {
+        const s = new THREE.Shape();
+        const x = -w / 2, y = -h / 2;
+        s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+        s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+        s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+        const g = new THREE.ShapeGeometry(s, 16);
+        const pos = g.attributes.position, uv = g.attributes.uv;
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + w / 2) / w, (pos.getY(i) + h / 2) / h);
+        return g;
+      }
+
+      // Map texture
+      function drawMap() {
+        const c = document.createElement("canvas");
+        c.width = 1024; c.height = 1792;
+        const g = c.getContext("2d");
+        const rnd = mulberry32(42);
+        g.fillStyle = "#efe7d5"; g.fillRect(0, 0, 1024, 1792);
+        for (let y = -40; y < 1800; y += 104) {
+          for (let x = -40; x < 1060; x += 104) {
+            const jx = rnd() * 16, jy = rnd() * 16, w = 70 + rnd() * 24, h = 70 + rnd() * 24;
+            const k = rnd();
+            g.fillStyle = k < 0.12 ? "#d9e6d3" : k < 0.55 ? "#e7dec9" : "#e2d8c1";
+            g.beginPath(); g.roundRect(x + jx, y + jy, w, h, 10); g.fill();
+          }
+        }
+        g.fillStyle = "#cfe0dc";
+        g.beginPath(); g.ellipse(690, 1060, 120, 70, -0.4, 0, Math.PI * 2); g.fill();
+        const road = (pts, wid, fill, edge) => {
+          g.lineCap = "round"; g.lineJoin = "round";
+          g.strokeStyle = edge; g.lineWidth = wid + 8; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke();
+          g.strokeStyle = fill; g.lineWidth = wid; g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke();
+        };
+        road([[-20, 380], [300, 520], [620, 600], [1050, 700]], 46, "#f7e4bd", "#e7c98f");
+        road([[200, -20], [260, 600], [300, 1200], [360, 1820]], 26, "#fffcf6", "#ddd2bb");
+        road([[760, -20], [700, 640], [620, 1240], [600, 1820]], 26, "#fffcf6", "#ddd2bb");
+        road([[-20, 1180], [420, 1120], [1050, 1260]], 22, "#fffcf6", "#ddd2bb");
+        road([[-20, 1560], [500, 1500], [1050, 1600]], 18, "#fffcf6", "#ddd2bb");
+        road([[120, 860], [520, 900], [920, 860]], 16, "#fffcf6", "#ddd2bb");
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      }
+
+      const mapGroup = new THREE.Group();
+      scene.add(mapGroup);
+      const fadeMats = [];
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(16, 28), new THREE.MeshStandardMaterial({ map: drawMap(), roughness: 1, transparent: true }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      mapGroup.add(ground);
+      fadeMats.push(ground.material);
+
+      const POIS = [
+        { x: -0.4, z: 2.6, h: 2.2, color: 0x315344, cap: 0x4d7563, at: 6.0 },
+        { x: 1.2, z: -6.5, h: 3.4, color: 0xf3ae4e, cap: 0xf7c97f, at: 7.0 },
+        { x: 2.7, z: -1.6, h: 2.7, color: 0xe9a17a, cap: 0xf1bf9f, at: 8.0 },
+        { x: -2.4, z: 6.2, h: 1.7, color: 0xa35724, cap: 0xc27a47, at: 9.0 },
+      ];
+      POIS.forEach((p) => {
+        const grp = new THREE.Group();
+        grp.position.set(p.x, 0, p.z);
+        const baseM = new THREE.MeshStandardMaterial({ color: 0xfffcf6, roughness: 0.9, transparent: true });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.08, 6), baseM);
+        base.position.y = 0.04; base.receiveShadow = true;
+        const bodyM = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.55, flatShading: true, transparent: true });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1, 6), bodyM);
+        body.castShadow = true;
+        const capM = new THREE.MeshStandardMaterial({ color: p.cap, roughness: 0.5, flatShading: true, transparent: true });
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 6), capM);
+        grp.add(base, body, cap);
+        mapGroup.add(grp);
+        fadeMats.push(baseM, bodyM, capM);
+        Object.assign(p, { grp, body, cap, base });
+      });
+
+      const beeBodyM = new THREE.MeshStandardMaterial({ color: 0x2e3028, roughness: 0.4, transparent: true });
+      const beeHoneyM = new THREE.MeshStandardMaterial({ color: 0xf3ae4e, emissive: 0x7a4a10, roughness: 0.4, transparent: true });
+      const wingM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+      fadeMats.push(beeBodyM, beeHoneyM);
+      const ROUTES = [
+        { from: 1, to: 0, start: 7.1, dur: 2.6 },
+        { from: 2, to: 0, start: 8.1, dur: 1.9 },
+        { from: 3, to: 0, start: 9.1, dur: 1.0 },
+        { from: 0, to: 1, start: 6.3, dur: 3.0 },
+      ];
+      ROUTES.forEach((r) => {
+        const a = POIS[r.from], b = POIS[r.to];
+        const p0 = new THREE.Vector3(a.x, a.h + 0.3, a.z), p2 = new THREE.Vector3(b.x, b.h + 0.3, b.z);
+        const p1 = p0.clone().lerp(p2, 0.5); p1.y += 4.2;
+        r.curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+        const pts = r.curve.getPoints(90);
+        const lg = new THREE.BufferGeometry().setFromPoints(pts);
+        const lm = new THREE.LineDashedMaterial({ color: 0xa35724, dashSize: 0.28, gapSize: 0.2, transparent: true });
+        r.line = new THREE.Line(lg, lm);
+        r.line.computeLineDistances();
+        mapGroup.add(r.line);
+        fadeMats.push(lm);
+        const bee = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 16), beeHoneyM);
+        body.scale.set(1.35, 1, 1); body.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.262, 0.1, 20, 1, true), beeBodyM);
+        stripe.rotation.z = Math.PI / 2; stripe.scale.set(1, 1.02, 1.02);
+        const wl = new THREE.Mesh(new THREE.CircleGeometry(0.22, 20), wingM); wl.position.set(0, 0.2, 0.14);
+        const wr = wl.clone(); wr.position.z = -0.14;
+        bee.add(body, stripe, wl, wr);
+        r.bee = bee; r.wl = wl; r.wr = wr;
+        mapGroup.add(bee);
+      });
+
+      // Phone
+      const phone = new THREE.Group();
+      scene.add(phone);
+      const PW = 2.62, PH = 5.42, SW = 2.42, SH = 5.22;
+      const bodyMesh = new THREE.Mesh(new RoundedBoxGeometry(PW, PH, 0.28, 6, 0.34), new THREE.MeshStandardMaterial({ color: 0x1c1d19, roughness: 0.32, metalness: 0.5 }));
+      bodyMesh.castShadow = true;
+      phone.add(bodyMesh);
+      const scrCanvas = document.createElement("canvas");
+      scrCanvas.width = 585; scrCanvas.height = 1262;
+      const scrCtx = scrCanvas.getContext("2d");
+      const scrTex = new THREE.CanvasTexture(scrCanvas);
+      scrTex.colorSpace = THREE.SRGBColorSpace;
+      scrTex.anisotropy = 8;
+      const screen = new THREE.Mesh(roundedRectGeo(SW, SH, 0.26), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false }));
+      screen.position.z = 0.142;
+      phone.add(screen);
+      const CW = SW * 1072 / 1170, CH = CW * 966 / 1072;
+      const cardGrp = new THREE.Group();
+      cardGrp.position.set(0, (0.5 - 1162 / 2524) * SH, 0.15);
+      phone.add(cardGrp);
+      const shadowCanvas = document.createElement("canvas");
+      shadowCanvas.width = shadowCanvas.height = 256;
+      { const g = shadowCanvas.getContext("2d"); const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, "rgba(30,25,15,0.55)"); gr.addColorStop(1, "rgba(30,25,15,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+      const cardShadow = new THREE.Mesh(new THREE.PlaneGeometry(CW * 1.25, CH * 1.3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false, opacity: 0 }));
+      cardShadow.position.set(0, -0.12, 0.146);
+      phone.add(cardShadow);
+      const cardMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+      const card = new THREE.Mesh(roundedRectGeo(CW, CH, 0.1), cardMat);
+      cardGrp.add(card);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.15, 48), new THREE.MeshBasicMaterial({ color: 0xf3ae4e, transparent: true, opacity: 0, depthWrite: false }));
+      ring.position.set((0.634 - 0.5) * CW, (0.5 - 0.896) * CH, 0.01);
+      cardGrp.add(ring);
+
+      let imgs = {};
+      const labels = [0, 1, 2, 3].map((i) => document.getElementById("poi-" + i));
+      const tmpV = new THREE.Vector3();
+
+      function drawScreen(scroll, dim) {
+        const g = scrCtx;
+        g.fillStyle = "#f7f3e9"; g.fillRect(0, 0, 585, 1262);
+        const plate = imgs.home;
+        g.drawImage(plate, 0, scroll, 1170, 2524, 0, 0, 585, 1262);
+        g.drawImage(imgs.nav, 0, 0, 1170, 200, 0, 1162, 585, 100);
+        g.fillStyle = "#111"; g.beginPath(); g.roundRect(240, 12, 105, 30, 15); g.fill();
+        if (dim > 0) { g.fillStyle = `rgba(40,35,25,${dim})`; g.fillRect(0, 0, 585, 1262); }
+        scrTex.needsUpdate = true;
+      }
+
+      function camPose(t) {
+        const A = { p: new THREE.Vector3(0, 25, 7.5), l: new THREE.Vector3(0, 0, 0) };
+        const B = { p: new THREE.Vector3(0.6, 15.5, 17.5), l: new THREE.Vector3(0, 0, -3.2) };
+        const C = { p: new THREE.Vector3(0, 3.2, 14), l: new THREE.Vector3(0, 3.8, 0) };
+        const k1 = seg(t, 5.5, 8.6, "power2.inOut");
+        const p = A.p.clone().lerp(B.p, k1), l = A.l.clone().lerp(B.l, k1);
+        const orbit = (t - 5.5) * 0.05;
+        p.x += Math.sin(orbit) * 1.2;
+        const k2 = seg(t, 10.15, 10.95, "power3.inOut");
+        p.lerp(C.p, k2); l.lerp(C.l, k2);
+        const k3 = seg(t, 15.1, 15.5, "power3.in");
+        p.z = lerp(p.z, 8.6, k3); p.y = lerp(p.y, 3.05, k3);
+        camera.position.copy(p); camera.lookAt(l);
+      }
+
+      function renderAt(t) {
+        if (!imgs.home) return;
+        camPose(t);
+        const mapAlpha = 1 - seg(t, 10.2, 10.75, "power1.in");
+        mapGroup.visible = mapAlpha > 0.001;
+        fadeMats.forEach((m) => (m.opacity = mapAlpha));
+        wingM.opacity = 0.9 * mapAlpha;
+        POIS.forEach((p) => {
+          const k = seg(t, p.at, p.at + 0.55, "back.out(1.7)");
+          const h = Math.max(0.001, p.h * k);
+          p.body.scale.y = h; p.body.position.y = h / 2 + 0.08;
+          p.cap.position.y = h + 0.1; p.cap.visible = k > 0.01; p.body.visible = k > 0.01;
+          const bk = seg(t, p.at - 0.2, p.at + 0.2, "power2.out");
+          p.base.scale.setScalar(Math.max(0.001, bk));
+        });
+        ROUTES.forEach((r) => {
+          const k = seg(t, r.start, r.start + r.dur, "power1.inOut");
+          r.line.geometry.setDrawRange(0, Math.floor(91 * k));
+          r.bee.visible = k > 0 && k < 1 && mapGroup.visible;
+          const pt = r.curve.getPoint(k), ahead = r.curve.getPoint(Math.min(1, k + 0.02));
+          r.bee.position.copy(pt);
+          r.bee.lookAt(ahead); r.bee.rotateY(-Math.PI / 2);
+          const flap = Math.sin(t * 70) * 0.7;
+          r.wl.rotation.x = -Math.PI / 2 + 0.6 + flap; r.wr.rotation.x = -Math.PI / 2 - 0.6 - flap;
+        });
+        labels.forEach((el, i) => {
+          const p = POIS[i];
+          tmpV.set(p.x, p.h + 0.25, p.z).project(camera);
+          el.style.left = ((tmpV.x * 0.5 + 0.5) * W).toFixed(1) + "px";
+          el.style.top = ((-tmpV.y * 0.5 + 0.5) * H).toFixed(1) + "px";
+        });
+        // phone
+        const rise = seg(t, 10.25, 11.25, "expo.out");
+        phone.visible = t >= 10.2;
+        const fl = t > 11.2 ? Math.sin((t - 11.2) * 1.7) : 0;
+        phone.position.set(0, lerp(-7, 3.05, rise) + fl * 0.05, 2.4);
+        phone.rotation.set(lerp(-1.25, -0.05, rise), lerp(0.55, -0.2, rise) + fl * 0.03, lerp(0.12, 0.03, rise));
+        phone.scale.setScalar(0.94);
+        const scroll = 1164 * seg(t, 12.0, 13.2, "power3.inOut");
+        const lift = seg(t, 13.4, 14.0, "expo.out");
+        drawScreen(scroll, 0.32 * lift);
+        card.visible = t >= 13.35;
+        const press = seg(t, 14.15, 14.23, "power2.out") - seg(t, 14.23, 14.45, "power2.out");
+        cardGrp.position.z = 0.15 + 1.5 * lift;
+        cardGrp.scale.setScalar((1 + 0.16 * lift) * (1 - 0.05 * press));
+        cardGrp.rotation.set(0.1 * lift, -0.14 * lift, -0.03 * lift);
+        cardShadow.material.opacity = 0.9 * lift;
+        cardShadow.position.set(0.12 * lift, cardGrp.position.y - 0.25 * lift, 0.146);
+        const rk = seg(t, 14.18, 14.7, "power2.out");
+        ring.material.opacity = t > 14.18 && t < 14.7 ? 1 - rk : 0;
+        ring.scale.setScalar(0.6 + 3.2 * rk);
+        renderer.render(scene, camera);
+      }
+
+      // ---------- GSAP DOM timeline ----------
+      const tl = gsap.timeline({ paused: true });
+      const slam = (sel, at, extra = {}) => tl.fromTo(sel, { y: 110, scale: 1.22, opacity: 0, filter: "blur(14px)" }, { y: 0, scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "expo.out", ...extra }, at);
+
+      // S1
+      tl.fromTo("#s1-a", { y: 70, scale: 1.12, filter: "blur(6px)" }, { y: 0, scale: 1, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, 0);
+      tl.fromTo("#s1-hex", { scale: 0.55, rotation: -24, opacity: 0.4 }, { scale: 1, rotation: 0, opacity: 1, duration: 0.7, ease: "expo.out" }, 0);
+      tl.to("#s1-hex", { rotation: 8, duration: 1.8, ease: "none" }, 0.7);
+      tl.fromTo("#s1-cup", { y: -160, rotation: -18, opacity: 0 }, { y: 0, rotation: 6, opacity: 1, duration: 0.6, ease: "back.out(2)" }, 0.1);
+      tl.to("#s1-cup", { y: -18, rotation: -4, duration: 0.5, ease: "sine.inOut", repeat: 3, yoyo: true }, 0.7);
+      slam("#s1-b", 0.5);
+      tl.fromTo("#s1-c", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }, 1.0);
+      tl.fromTo("#s1-chip", { scale: 0.4, opacity: 0, transformOrigin: "0% 50%" }, { scale: 1, opacity: 1, duration: 0.42, ease: "back.out(2.2)" }, 1.75);
+      { const m = { v: 0 }; tl.to(m, { v: 25, duration: 0.5, ease: "power2.out", onUpdate: () => (document.getElementById("s1-min").textContent = Math.round(m.v)) }, 1.75); }
+      tl.fromTo("#s1-strike", { scaleX: 0 }, { scaleX: 1, duration: 0.16, ease: "power3.out" }, 2.5);
+      tl.fromTo("#s1-chip", { x: 0 }, { keyframes: { x: [0, -16, 14, -8, 5, 0] }, duration: 0.3, ease: "none" }, 2.5);
+      tl.fromTo("#s1-zoom", { scale: 1 }, { scale: 1.05, duration: 0.5, ease: "power2.in" }, 2.5);
+
+      // S2
+      tl.fromTo("#s2-tapi", { opacity: 0, x: -30 }, { opacity: 1, x: 0, duration: 0.35, ease: "power2.out" }, 3.0);
+      slam("#s2-a", 3.5);
+      slam("#s2-b", 4.0);
+      slam("#s2-c", 4.5);
+      {
+        const path = document.getElementById("s2-path"), mpath = document.getElementById("s2-mpath");
+        const L = path.getTotalLength();
+        mpath.style.strokeDasharray = `${L} ${L}`;
+        const bee = document.getElementById("s2-bee"), trail = document.getElementById("s2-trail");
+        const st = { p: 0 };
+        const place = () => {
+          const pt = path.getPointAtLength(st.p * L), pt2 = path.getPointAtLength(Math.min(L, st.p * L + 4));
+          const ang = Math.atan2(pt2.y - pt.y, pt2.x - pt.x) * 57.3;
+          mpath.style.strokeDashoffset = `${L * (1 - st.p)}`;
+          gsap.set(bee, { x: pt.x - 75, y: 1240 + pt.y - 75, rotation: ang * 0.35 + Math.sin(st.p * 40) * 6 });
+          gsap.set("#s2-iris", { x: pt.x - 60, y: 1240 + pt.y - 69 });
+        };
+        place();
+        tl.to(st, { p: 0.82, duration: 1.6, ease: "power1.inOut", onUpdate: place }, 3.45);
+        tl.fromTo("#s2-bee", { scale: 0.3 }, { scale: 1, duration: 0.4, ease: "back.out(2)" }, 3.45);
+        tl.fromTo("#s2-iris", { scale: 0 }, { scale: 26, duration: 0.3, ease: "power3.in" }, 5.2);
+      }
+
+      // S3: one event per beat pair, headline word and map tower land together
+      tl.fromTo("#s3-iris", { scale: 26 }, { scale: 0, duration: 0.4, ease: "power3.out" }, 5.5);
+      tl.fromTo("#s3-h1", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "power3.out" }, 5.75);
+      slam("#s3-w1", 7.0); slam("#s3-w2", 8.0); slam("#s3-w3", 9.0);
+      POIS.forEach((p, i) => tl.fromTo(`#poi-${i} .tag`, { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "back.out(2.4)" }, p.at + 0.15));
+      tl.fromTo("#s3-chip", { y: 80, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "back.out(1.8)" }, 9.5);
+      tl.fromTo("#s3-live", { scale: 1 }, { scale: 1.5, duration: 0.25, repeat: 1, yoyo: true, ease: "sine.inOut" }, 9.5);
+      tl.to(["#s3-h", "#s3-chip", "#s3-labels", "#s3-fade"], { opacity: 0, y: -40, duration: 0.35, ease: "power2.in" }, 10.15);
+      tl.to("#s34bg-warm", { opacity: 1, duration: 0.6, ease: "power1.inOut" }, 10.2);
+
+      // S4
+      slam("#s4-a", 11.0); slam("#s4-b", 11.5);
+      tl.fromTo("#s4-sticker", { scale: 0, rotation: -40 }, { scale: 1, rotation: -10, duration: 0.5, ease: "back.out(2.6)" }, 14.6);
+      tl.to("#s4-sticker", { rotation: -6, duration: 0.4, ease: "sine.inOut", yoyo: true, repeat: 1 }, 15.1);
+      tl.to(["#s4-a", "#s4-b"], { opacity: 0, y: -60, duration: 0.3, ease: "power2.in" }, 15.2);
+
+      // S5
+      const cards = ["#s5-c1", "#s5-c2", "#s5-c3"];
+      [0, 1, 2].forEach((i) => {
+        const at = 15.5 + i;
+        slam(`#s5-w${i + 1}`, at, { duration: 0.3 });
+        if (i > 0) tl.to(`#s5-w${i}`, { opacity: 0.25, duration: 0.25 }, at);
+        tl.fromTo(`${cards[i]} .card-frame`, { scale: 1.25, rotation: i % 2 ? 4 : -4, opacity: 0, y: 120 }, { scale: 1, rotation: i % 2 ? -1.5 : 1.5, opacity: 1, y: 0, duration: 0.35, ease: "expo.out" }, at);
+        if (i < 2) tl.to(`${cards[i]} .card-frame`, { scale: 0.86, y: -260, opacity: 0, duration: 0.28, ease: "power2.in" }, at + 0.72);
+      });
+      tl.fromTo("#s5-c3 .card-frame", { boxShadow: "0 0 0 0 rgba(243,174,78,0.9)" }, { boxShadow: "0 0 0 40px rgba(243,174,78,0)", duration: 0.5, ease: "power2.out" }, 17.85);
+
+      // S6
+      slam("#s6-w1", 18.5); slam("#s6-w2", 18.9); slam("#s6-w3", 19.3);
+      tl.fromTo("#s6-cup", { y: -900, rotation: -30, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.55, ease: "bounce.out" }, 19.35);
+      const hexRing = [[0, -1], [0.87, -0.5], [0.87, 0.5], [0, 1], [-0.87, 0.5], [-0.87, -0.5]];
+      const far = [[-520, -980], [620, -700], [700, 420], [-80, 980], [-700, 640], [-640, -260]];
+      hexRing.forEach((r, i) => {
+        tl.fromTo(`#t${i}`, { x: far[i][0], y: far[i][1], rotation: i * 40, opacity: 0, scale: 0.7 }, { x: r[0] * 290, y: r[1] * 290, rotation: 0, opacity: 1, scale: 1, duration: 0.95, ease: "power2.in" }, 19.05);
+        tl.to(`#t${i}`, { x: r[0] * 980, y: r[1] * 980, scale: 1.6, opacity: 0, duration: 0.7, ease: "power3.out" }, 20.0);
+      });
+      tl.to("#s6-cup", { scale: 0, opacity: 0, duration: 0.2, ease: "power2.in" }, 19.85);
+      { const c = { r: 0 }; tl.to(c, { r: 1300, duration: 0.55, ease: "expo.out", onUpdate: () => (document.getElementById("s6-forest").style.clipPath = `circle(${c.r}px at 540px 900px)`) }, 20.0); }
+      tl.to("#s6-h", { y: -270, scale: 0.62, color: "#fffcf6", duration: 0.5, ease: "expo.out" }, 20.0);
+      tl.fromTo("#s6-logo", { scale: 0, rotation: -25 }, { scale: 1, rotation: 0, duration: 0.9, ease: "elastic.out(1, 0.55)" }, 20.0);
+      tl.to("#s6-logo", { y: -14, duration: 0.6, ease: "sine.inOut", repeat: 3, yoyo: true }, 20.9);
+      tl.fromTo("#s6-word", { y: 90, opacity: 0, filter: "blur(10px)" }, { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.5, ease: "expo.out" }, 20.5);
+      tl.fromTo("#s6-tag", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: "power3.out" }, 20.9);
+      tl.fromTo("#s6-cta", { y: 60, opacity: 0, scale: 0.8 }, { y: 0, opacity: 1, scale: 1, duration: 0.5, ease: "back.out(2)" }, 21.3);
+
+      // drive three.js from the same clock
+      const clock = { t: 0 };
+      tl.to(clock, { t: DUR, duration: DUR, ease: "none", onUpdate: () => renderAt(clock.t) }, 0);
+      window.addEventListener("hf-seek", (e) => renderAt(e.detail.time));
+
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["beetip-stage"] = Promise.all([loadImg("assets/img/plate-home-p.png"), loadImg("assets/img/navbar-c.png"), loadImg("assets/img/card-chatime.png")]).then(([home, nav, cardImg]) => {
+        imgs = { home, nav };
+        const ct = new THREE.Texture(cardImg);
+        ct.colorSpace = THREE.SRGBColorSpace; ct.anisotropy = 8; ct.needsUpdate = true;
+        cardMat.map = ct; cardMat.needsUpdate = true;
+        renderAt(tl.time());
+      });
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

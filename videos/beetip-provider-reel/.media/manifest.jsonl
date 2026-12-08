@@ -1,0 +1,7 @@
+{"id":"bgm_001","type":"bgm","path":"assets/bgm/track.mp3","source":"search","description":"confident upbeat hip hop groove, ~100-120 BPM, punchy start, bright","duration":68,"provenance":{"provider":"heygen","prompt":"confident upbeat hip hop groove, ~100-120 BPM, punchy start, bright"}}
+{"id":"sfx_001","type":"sfx","path":"assets/sfx/pop.mp3","source":"search","description":"pop","duration":0.3,"provenance":{"provider":"heygen","prompt":"pop"}}
+{"id":"sfx_002","type":"sfx","path":"assets/sfx/record-scratch.mp3","source":"search","description":"record scratch","duration":1.6,"provenance":{"provider":"heygen","prompt":"record scratch"}}
+{"id":"sfx_003","type":"sfx","path":"assets/sfx/ui-click-tap.mp3","source":"search","description":"ui click tap","duration":0.6,"provenance":{"provider":"heygen","prompt":"ui click tap"}}
+{"id":"sfx_004","type":"sfx","path":"assets/sfx/cash-register.mp3","source":"search","description":"cash register","duration":2.4,"provenance":{"provider":"heygen","prompt":"cash register"}}
+{"id":"sfx_005","type":"sfx","path":"assets/sfx/coin.mp3","source":"search","description":"coin","duration":1.2,"provenance":{"provider":"heygen","prompt":"coin"}}
+{"id":"sfx_006","type":"sfx","path":"assets/sfx/magic-chime-sparkle.mp3","source":"search","description":"magic chime sparkle","duration":3.3,"provenance":{"provider":"heygen","prompt":"magic chime sparkle"}}

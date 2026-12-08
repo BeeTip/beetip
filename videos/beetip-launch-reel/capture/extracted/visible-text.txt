@@ -1,0 +1,9 @@
+BeeTip: two-way community jastip marketplace for BINUS Alam Sutera students, staff and employees.
+Tagline: Titip ke yang lagi jalan. Mau titip apa hari ini?
+Customers request items (food, drinks, retail) from nearby shops; members already going there offer to buy and deliver for an agreed jastip fee (ongkos jasa).
+Real demo data: Rizky Pratama "Titip Chatime" jasa titip at AEON Mall BSD, ongkos jasa Rp10.000, kapasitas belanja Rp450.000, terverifikasi.
+Salma Aulia "Mampir KFC, siapa ikut?" Summarecon Mall Serpong, ongkos Rp7.000. Dimas Wijaya "Belanja kebutuhan harian" Indomaret & Miniso Rp10.000.
+Nadia Putri request "Titip kopi untuk kelas sore" Kopi Kenangan Alam Sutera, ongkos Rp10.000.
+Order BTP-001: Brown Sugar Boba Milk Tea Large, budget Rp60.000, struk Rp55.000, ongkos jastip Rp10.000, platform fee Rp0, total Rp70.000. Handover code 150415 + QR, valid 60s, lobby Gedung Kampus.
+Chat: "Minumannya sudah dibeli. Kita ketemu di lobby ya!"
+Defaults: up to 3 customers per trip, Rp150.000 budget per customer, zero platform fee.

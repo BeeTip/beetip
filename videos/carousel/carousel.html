@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>BeeTip carousel</title>
+<style>
+@font-face{font-family:Geist;src:url(fonts/Geist-Black.woff2) format("woff2");font-weight:900}
+@font-face{font-family:Geist;src:url(fonts/Geist-Bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Geist;src:url(fonts/Geist-SemiBold.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Geist;src:url(fonts/Geist-Medium.woff2) format("woff2");font-weight:500}
+@font-face{font-family:Geist;src:url(fonts/Geist-Regular.woff2) format("woff2");font-weight:400}
+:root{--oat:#F7F3E9;--paper:#FFFCF6;--honey:#F3AE4E;--forest:#315344;--ink:#2E3028;--rust:#A35724;--muted:#706D62;--line:#E5DED0;--sage:#DDE9D9;--palehoney:#F7E4BD}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#222;font-family:Geist,sans-serif;color:var(--ink)}
+.slide{width:1080px;height:1350px;position:relative;overflow:hidden;background:var(--oat);margin-bottom:20px}
+.abs{position:absolute}
+.disp{font-weight:900;letter-spacing:-.055em;line-height:.92}
+.grain{position:absolute;inset:0;opacity:.08;mix-blend-mode:multiply;pointer-events:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.16  0 0 0 0 0.12  0 0 0 0.9 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>")}
+.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.top{left:80px;right:80px;top:64px;display:flex;justify-content:space-between;align-items:center;font-size:30px;font-weight:700}
+.top .brand{display:flex;align-items:center;gap:14px;letter-spacing:-.03em;font-size:36px;font-weight:900}
+.top .brand img{width:58px;background:var(--ink);border-radius:50%;padding:5px}
+.top .n{font-weight:600;color:var(--muted);letter-spacing:.06em}
+.foot{left:80px;right:80px;bottom:64px;display:flex;justify-content:space-between;align-items:center;font-size:30px;font-weight:600;color:var(--muted)}
+.num{left:80px;top:150px;font-size:190px;color:var(--honey)}
+.h{left:80px;top:345px;font-size:96px;width:920px}
+.sub{left:80px;top:560px;font-size:38px;line-height:1.4;color:var(--muted);width:880px;font-weight:500}
+.ui{background:var(--paper);border:3px solid var(--line);border-radius:44px;box-shadow:0 50px 90px -50px rgba(46,48,40,.55);overflow:hidden}
+.ui img{display:block;width:100%}
+.note{font-size:30px;font-weight:700;background:var(--ink);color:var(--paper);padding:16px 28px;border-radius:999px;white-space:nowrap}
+.arrow{font-size:44px}
+</style></head><body>
+
+<!-- 1 COVER -->
+<section class="slide" id="slide-1" style="background:var(--honey)">
+ <div class="abs top"><div class="brand"><img src="img/logo-mark.svg" alt="">beetip.</div><div class="n" style="color:#7a4f14">1/5</div></div>
+ <div class="abs disp" style="left:80px;top:190px;font-size:120px;width:940px">Boba sampai kelas.</div>
+ <div class="abs disp" style="left:80px;top:420px;font-size:92px;width:560px;color:var(--paper)">Kamu nggak ke mana-mana.</div>
+ <div class="abs" style="left:600px;top:430px;width:440px;height:900px;perspective:1800px">
+  <div style="width:440px;height:900px;border-radius:64px;background:#1c1d19;padding:16px;transform:rotateY(-20deg) rotateX(6deg) rotateZ(7deg);box-shadow:-40px 60px 90px -30px rgba(70,40,0,.55)">
+   <div style="width:100%;height:100%;border-radius:50px;overflow:hidden;background:var(--oat);position:relative">
+    <img src="img/plate-home-p.png" style="width:100%;display:block;margin-top:-6%">
+    <img src="img/navbar-c.png" style="position:absolute;left:0;bottom:0;width:100%">
+    <div style="position:absolute;left:50%;top:12px;width:96px;height:28px;margin-left:-48px;border-radius:14px;background:#111"></div>
+   </div>
+  </div>
+ </div>
+ <div class="abs" style="left:80px;top:760px;width:400px;font-size:36px;line-height:1.4;font-weight:600;color:#5c3b0e">Titip ke anak BINUS yang lagi jalan ke AEON, KFC, Indomaret.</div>
+ <div class="abs" style="left:80px;bottom:70px;display:flex;align-items:center;gap:18px"><span class="note" style="font-size:36px;padding:22px 36px">Cara titip di BeeTip</span><span class="arrow" style="font-weight:900">→</span></div>
+ <div class="grain"></div>
+</section>
+
+<!-- 2 STEP 1 -->
+<section class="slide" id="slide-2">
+ <div class="abs top"><div class="brand"><img src="img/logo-mark.svg" alt="">beetip.</div><div class="n">2/5</div></div>
+ <div class="abs disp num">01</div>
+ <div class="abs disp h">Cari yang lagi jalan.</div>
+ <div class="abs sub" style="top:470px">Lihat siapa yang lagi ke AEON, KFC, atau Indomaret. Nggak ada? Tulis request kamu sendiri.</div>
+ <div class="abs ui" style="left:240px;top:660px;width:600px;transform:rotate(-1.5deg)"><img src="img/card-chatime.png" alt=""></div>
+ <div class="abs note" style="left:640px;top:630px;transform:rotate(4deg);background:var(--forest)">Terverifikasi ✓</div>
+ <div class="abs foot"><span></span><span class="arrow">→</span></div>
+ <div class="grain"></div>
+</section>
+
+<!-- 3 STEP 2 -->
+<section class="slide" id="slide-3">
+ <div class="abs top"><div class="brand"><img src="img/logo-mark.svg" alt="">beetip.</div><div class="n">3/5</div></div>
+ <div class="abs disp num">02</div>
+ <div class="abs disp h" style="width:760px">Tulis titipan. Ongkos jelas.</div>
+ <div class="abs sub">Batas belanja dan ongkos jasa disepakati dari awal. Biaya layanan flat Rp2.000 per titipan.</div>
+ <div class="abs ui" style="left:80px;top:760px;width:920px;transform:rotate(1.2deg);background:#FFFCF6;padding:10px"><div style="background:#E6ECE3;border:3px solid #DCE5D8;border-radius:34px;padding:40px 44px 38px;font-size:38px;font-weight:500"><div style="display:flex;justify-content:space-between;margin-bottom:24px"><span>Batas belanja</span><b style="font-weight:700">Rp 30.000</b></div><div style="display:flex;justify-content:space-between;margin-bottom:24px"><span>Ongkos jasa</span><b style="font-weight:700">Rp 10.000</b></div><div style="display:flex;justify-content:space-between;margin-bottom:30px;color:var(--muted)"><span>Biaya layanan</span><b style="font-weight:700">Rp 2.000</b></div><div style="height:3px;background:#E3D9CC;margin-bottom:30px"></div><div style="display:flex;justify-content:space-between;font-size:48px"><span style="font-weight:400">Total maks.</span><b style="font-weight:900;letter-spacing:-.02em">Rp 42.000</b></div></div></div>
+ <div class="abs note" style="left:620px;top:715px;transform:rotate(-4deg);background:var(--honey);color:var(--ink)">Nggak ada biaya kaget</div>
+ <div class="abs foot"><span></span><span class="arrow">→</span></div>
+ <div class="grain"></div>
+</section>
+
+<!-- 4 STEP 3 -->
+<section class="slide" id="slide-4">
+ <div class="abs top"><div class="brand"><img src="img/logo-mark.svg" alt="">beetip.</div><div class="n">4/5</div></div>
+ <div class="abs disp num">03</div>
+ <div class="abs disp h">Tunjukkan kode. Beres.</div>
+ <div class="abs sub">Cek barangnya dulu, baru kasih kode serah terima. Kodenya berlaku 60 detik.</div>
+ <div class="abs ui" style="left:340px;top:690px;width:400px;padding:14px;transform:rotate(-2deg)"><img src="img/card-qr.png" alt=""></div>
+ <div class="abs" style="left:80px;top:800px;display:flex;flex-direction:column;gap:22px">
+  <span class="note" style="background:var(--paper);color:var(--ink);border:3px solid var(--line)">✓ Barang dicek</span>
+ </div>
+ <div class="abs" style="left:780px;top:1000px"><span class="note" style="background:var(--forest)">Diterima</span></div>
+ <div class="abs foot"><span></span><span class="arrow">→</span></div>
+ <div class="grain"></div>
+</section>
+
+<!-- 5 FLIP + CTA -->
+<section class="slide" id="slide-5" style="background:var(--forest)">
+ <div class="abs top" style="color:var(--paper)"><div class="brand"><img src="img/logo-mark.svg" alt="">beetip.</div><div class="n" style="color:#b9cdbd">5/5</div></div>
+ <div class="abs disp" style="left:80px;top:200px;font-size:122px;color:var(--paper);width:940px">Lagi jalan juga?</div>
+ <div class="abs disp" style="left:80px;top:330px;font-size:122px;color:var(--honey);width:940px">Bawa titipan, dapet cuan.</div>
+ <div class="abs" style="left:80px;top:600px;font-size:38px;line-height:1.4;color:#cfe0d2;width:860px;font-weight:500">Buka jasa titip, terima sampai 3 titipan per trip. Ongkos jalanmu ketutup.</div>
+ <div class="abs hex" style="left:80px;top:800px;width:230px;height:250px;background:var(--honey)"></div>
+ <img class="abs" src="img/logo-mark.svg" style="left:80px;top:810px;width:230px" alt="">
+ <div class="abs disp" style="left:350px;top:860px;font-size:150px;color:var(--paper)">beetip<span style="color:var(--honey)">.</span></div>
+ <div class="abs" style="left:80px;bottom:80px;display:flex;gap:18px;align-items:center"><span class="note" style="background:var(--honey);color:var(--ink);font-size:38px;padding:24px 40px">Link in bio · @beetipin</span></div>
+ <div class="grain"></div>
+</section>
+</body></html>

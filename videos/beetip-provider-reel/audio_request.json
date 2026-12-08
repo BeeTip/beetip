@@ -1,0 +1,33 @@
+{
+  "lines": [
+    {
+      "id": "01",
+      "sfx": [
+        "pop",
+        "record scratch"
+      ]
+    },
+    {
+      "id": "02",
+      "sfx": [
+        "ui click tap"
+      ]
+    },
+    {
+      "id": "03",
+      "sfx": [
+        "cash register",
+        "coin"
+      ]
+    },
+    {
+      "id": "04",
+      "sfx": [
+        "magic chime sparkle"
+      ]
+    }
+  ],
+  "bgm": {
+    "mode": "none"
+  }
+}
